@@ -12,6 +12,12 @@ import {
 import BrandMark from "./BrandMark";
 import { CAFE_INFO } from "../data/homeData";
 
+const FOOTER_QUICK_LINKS = [
+  { label: "Seasonal Menu", page: "menu" },
+  { label: "Roast Journal & Beans", page: "products" },
+  { label: "Book a Table", page: "booking" },
+];
+
 export default function Footer({ onNavigate }) {
   const [copiedNfc, setCopiedNfc] = useState(false);
 
@@ -29,7 +35,11 @@ export default function Footer({ onNavigate }) {
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Column 1: Brand Identity */}
           <div className="space-y-4">
-            <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate("home")}
+              className="flex items-center gap-3 text-left"
+            >
               <BrandMark size={42} />
               <div>
                 <p className="font-editorial text-2xl font-semibold leading-none text-[#2B1608]">
@@ -39,7 +49,7 @@ export default function Footer({ onNavigate }) {
                   {CAFE_INFO.tagline}
                 </p>
               </div>
-            </div>
+            </button>
             <p className="text-sm leading-relaxed text-[#7A5036]">
               Small-batch single-origin roasting paired with restorative, unhurried hospitality. Crafted daily with diagnostic care.
             </p>
@@ -112,7 +122,7 @@ export default function Footer({ onNavigate }) {
             </ul>
           </div>
 
-          {/* Column 4: NFC / QR Table & Social Quick-Links */}
+          {/* Column 4: NFC / QR Table & Quick-Links */}
           <div>
             <h3 className="font-editorial text-xl font-semibold text-[#2B1608]">
               Table NFC &amp; Dispatch
@@ -152,16 +162,16 @@ export default function Footer({ onNavigate }) {
               </button>
             </div>
 
-            {/* Social Quick-Links */}
+            {/* Direct Quick-Links */}
             <div className="mt-4 flex flex-wrap gap-2">
-              {["Instagram", "Roast Journal", "Google Maps"].map((social) => (
+              {FOOTER_QUICK_LINKS.map((link) => (
                 <button
-                  key={social}
+                  key={link.label}
                   type="button"
-                  onClick={() => onNavigate("home")}
+                  onClick={() => onNavigate(link.page)}
                   className="rounded-full border border-[#D0D5DA] bg-[#FFFFFF] px-3 py-1 text-xs font-medium text-[#2B1608] transition-colors hover:border-[#426680] hover:text-[#0F5278]"
                 >
-                  {social}
+                  {link.label}
                 </button>
               ))}
             </div>
@@ -191,7 +201,7 @@ export default function Footer({ onNavigate }) {
               onClick={() => onNavigate("products")}
               className="transition-colors hover:text-[#0F5278]"
             >
-              Retail &amp; Catering
+              Products &amp; Services
             </button>
             <button
               type="button"
