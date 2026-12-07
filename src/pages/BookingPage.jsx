@@ -1,785 +1,604 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import {
   CalendarDays,
   Clock,
   Users,
-  Sparkles,
-  Armchair,
-  Sun,
-  Trees,
-  Lock,
-  Check,
+  MapPin,
   CheckCircle2,
   AlertCircle,
+  Loader2,
   Copy,
-  RotateCcw,
-  MapPin,
+  Check,
+  Sparkles,
   Phone,
-  Info,
-  ArrowRight,
+  Mail,
 } from "lucide-react";
 import BrandMark from "../components/BrandMark";
 import { CAFE_INFO } from "../data/homeData";
-import {
-  SEATING_ZONES,
-  PARTY_SIZES,
-  TIME_SLOT_GROUPS,
-  SPECIAL_NOTE_PRESETS,
-  BOOKING_POLICIES,
-} from "../data/bookingData";
+import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import { useToast } from "../context/ToastContext";
 
-const ZONE_ICONS = {
-  "indoor-lounge": Armchair,
-  "window-bar": Sun,
-  patio: Trees,
-  "private-alcove": Lock,
-};
+const SEATING_ZONES = [
+  {
+    id: "Sunlit Window Banquette",
+    title: "Sunlit Window Banquette",
+    capacity: "1 – 4 Guests",
+    description:
+      "Quiet morning light overlooking the street—ideal for reading, journaling, or unhurried conversation.",
+  },
+  {
+    id: "Pour-Over Tasting Bar",
+    title: "Pour-Over Tasting Bar",
+    capacity: "1 – 2 Guests",
+    description:
+      "Front-row counter seating beside our ceramic V60 station with guided single-origin tasting notes.",
+  },
+  {
+    id: "Dispensary Study Table",
+    title: "Dispensary Study Table",
+    capacity: "2 – 6 Guests",
+    description:
+      "Spacious solid-oak communal table with discreet power access and soft acoustic dampening.",
+  },
+  {
+    id: "Garden Courtyard Patio",
+    title: "Garden Courtyard Patio",
+    capacity: "1 – 4 Guests",
+    description:
+      "Shaded open-air seating surrounded by potted botanicals and fresh morning air.",
+  },
+];
 
-function getTomorrowISO() {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  return date.toLocaleDateString("en-CA");
-}
+const TIME_SLOTS = [
+  "07:30 AM",
+  "08:30 AM",
+  "09:30 AM",
+  "10:30 AM",
+  "11:30 AM",
+  "01:00 PM",
+  "02:30 PM",
+  "04:00 PM",
+];
 
-function getTodayISO() {
-  return new Date().toLocaleDateString("en-CA");
-}
-
-function formatReadableDate(isoString) {
-  if (!isoString) return "Select a date";
-  const [year, month, day] = isoString.split("-").map(Number);
-  const dateObj = new Date(year, month - 1, day);
-  return dateObj.toLocaleDateString("en-US", {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
+function getTodayDateString() {
+  const now = new Date();
+  const offset = now.getTimezoneOffset();
+  const local = new Date(now.getTime() - offset * 60000);
+  return local.toISOString().split("T")[0];
 }
 
 export default function BookingPage({ onNavigate }) {
-  const [seatingZone, setSeatingZone] = useState("indoor-lounge");
-  const [date, setDate] = useState(getTomorrowISO);
-  const [timeSlot, setTimeSlot] = useState("9:00 AM");
+  const { showToast } = useToast();
+  const todayStr = getTodayDateString();
+
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [date, setDate] = useState(todayStr);
+  const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[2]);
   const [partySize, setPartySize] = useState(2);
-  const [guestName, setGuestName] = useState("");
-  const [guestEmail, setGuestEmail] = useState("");
-  const [guestPhone, setGuestPhone] = useState("");
-  const [specialNotes, setSpecialNotes] = useState("");
+  const [seatingPreference, setSeatingPreference] = useState(
+    SEATING_ZONES[0].id
+  );
+  const [notes, setNotes] = useState("");
 
-  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [confirmedBooking, setConfirmedBooking] = useState(null);
-  const [copiedSummary, setCopiedSummary] = useState(false);
+  const [copiedPass, setCopiedPass] = useState(false);
 
-  const activeZone = useMemo(
-    () => SEATING_ZONES.find((z) => z.id === seatingZone) || SEATING_ZONES[0],
-    [seatingZone]
-  );
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setFormError("");
 
-  const activePartyLabel = useMemo(
-    () =>
-      PARTY_SIZES.find((p) => p.value === partySize)?.label ||
-      `${partySize} Guests`,
-    [partySize]
-  );
-
-  const handlePartySizeChange = (newSize) => {
-    setPartySize(newSize);
-    // Automatically shift Window Bar (max 2) to Indoor Lounge or Private Alcove if larger group selected
-    if (newSize > 2 && seatingZone === "window-bar") {
-      setSeatingZone(newSize >= 7 ? "private-alcove" : "indoor-lounge");
-    } else if (newSize >= 7 && seatingZone !== "private-alcove") {
-      setSeatingZone("private-alcove");
+    if (!fullName.trim()) {
+      setFormError("Please enter your full name for the reservation.");
+      return;
     }
-  };
 
-  const handleZoneChange = (zoneId) => {
-    setSeatingZone(zoneId);
-    const chosen = SEATING_ZONES.find((z) => z.id === zoneId);
-    if (chosen && partySize > chosen.maxGuests) {
-      setPartySize(chosen.maxGuests);
+    if (!email.trim() || !email.includes("@")) {
+      setFormError("Please enter a valid email address for confirmation.");
+      return;
     }
-  };
 
-  const toggleNotePreset = (preset) => {
-    setSpecialNotes((prev) => {
-      if (prev.includes(preset)) {
-        return prev
-          .split(" · ")
-          .filter((item) => item.trim() !== preset)
-          .join(" · ");
-      }
-      return prev.trim() ? `${prev.trim()} · ${preset}` : preset;
-    });
-  };
-
-  const validateForm = () => {
-    const nextErrors = {};
-    const today = getTodayISO();
+    if (!phone.trim()) {
+      setFormError("Please enter a contact phone number.");
+      return;
+    }
 
     if (!date) {
-      nextErrors.date = "Please choose a reservation date.";
-    } else if (date < today) {
-      nextErrors.date = "Please select today or an upcoming date.";
+      setFormError("Please select your preferred reservation date.");
+      return;
     }
 
-    if (!timeSlot) {
-      nextErrors.timeSlot = "Please select an arrival time slot.";
+    if (!isSupabaseConfigured || !supabase) {
+      setFormError(
+        "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to submit live bookings."
+      );
+      return;
     }
 
-    if (!guestName.trim() || guestName.trim().length < 2) {
-      nextErrors.guestName = "Please enter the primary guest’s full name.";
+    setSubmitting(true);
+    try {
+      const payload = {
+        full_name: fullName.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        date,
+        time_slot: timeSlot,
+        party_size: Number(partySize),
+        seating_preference: seatingPreference,
+        notes: notes.trim(),
+        status: "pending",
+      };
+
+      const { error } = await supabase.from("reservations").insert([payload]);
+
+      if (error) throw error;
+
+      setConfirmedBooking(payload);
+      showToast({
+        title: "Reservation Request Received",
+        message: `Table for ${payload.party_size} requested on ${payload.date} at ${payload.time_slot}.`,
+        type: "success",
+      });
+    } catch (err) {
+      console.error("[Doc’s Coffee] Reservation insert failed:", err);
+      setFormError(
+        err.message || "Unable to submit reservation. Please try again."
+      );
+      showToast({
+        title: "Reservation Failed",
+        message: err.message,
+        type: "error",
+      });
+    } finally {
+      setSubmitting(false);
     }
-
-    if (
-      !guestEmail.trim() ||
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())
-    ) {
-      nextErrors.guestEmail = "Please enter a valid email address for confirmation.";
-    }
-
-    const digitsOnly = guestPhone.replace(/\D/g, "");
-    if (!guestPhone.trim() || digitsOnly.length < 7) {
-      nextErrors.guestPhone = "Please enter a valid contact phone number.";
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!validateForm()) return;
-
-    const randomNum = Math.floor(1000 + Math.random() * 9000);
-    setConfirmedBooking({
-      reference: `DOC-${randomNum}`,
-      zoneName: activeZone.name,
-      zoneSubtitle: activeZone.subtitle,
-      dateFormatted: formatReadableDate(date),
-      timeSlot,
-      partyLabel: activePartyLabel,
-      guestName: guestName.trim(),
-      guestEmail: guestEmail.trim(),
-      guestPhone: guestPhone.trim(),
-      specialNotes: specialNotes.trim(),
-    });
-    setCopiedSummary(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const handleCopyConfirmation = () => {
     if (!confirmedBooking) return;
-    const summaryText = [
-      `Doc’s Coffee — Confirmed Reservation (${confirmedBooking.reference})`,
-      `Guest: ${confirmedBooking.guestName} (${confirmedBooking.partyLabel})`,
-      `Date & Time: ${confirmedBooking.dateFormatted} at ${confirmedBooking.timeSlot}`,
-      `Seating: ${confirmedBooking.zoneName}`,
-      `Location: ${CAFE_INFO.address}, ${CAFE_INFO.cityStateZip}`,
+    const summary = [
+      `Doc’s Coffee — Table Reservation Request`,
+      `Guest: ${confirmedBooking.full_name} (${confirmedBooking.party_size} Guests)`,
+      `Date & Time: ${confirmedBooking.date} at ${confirmedBooking.time_slot}`,
+      `Seating Zone: ${confirmedBooking.seating_preference}`,
+      `Status: Pending Host Confirmation`,
     ].join("\n");
 
     if (navigator?.clipboard) {
-      navigator.clipboard.writeText(summaryText);
+      navigator.clipboard.writeText(summary);
     }
-    setCopiedSummary(true);
-    setTimeout(() => setCopiedSummary(false), 2500);
+    setCopiedPass(true);
+    setTimeout(() => setCopiedPass(false), 2500);
   };
 
-  const handleResetReservation = () => {
+  const handleResetForm = () => {
     setConfirmedBooking(null);
-    setErrors({});
+    setNotes("");
+    setFormError("");
   };
 
   return (
     <div className="w-full">
       {/* =====================================================================
-          SECTION 1: HERO HEADER (Cool Mist Grey #E2E4E6)
+          SECTION 1: HEADER (Cool Mist Grey #E2E4E6)
       ====================================================================== */}
       <section className="border-b border-[#D0D5DA] bg-[#E2E4E6] py-14 sm:py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="mx-auto max-w-3xl text-center">
             <div className="inline-flex items-center gap-2 rounded-full bg-[#A8CBE0]/75 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-[#2B1608] uppercase">
               <Sparkles className="h-3.5 w-3.5 text-[#0F5278]" />
-              Table &amp; Private Lounge Reservations
+              Unhurried Seating &amp; Tasting Flights
             </div>
 
             <h1 className="font-editorial mt-5 text-4xl font-semibold text-[#2B1608] sm:text-5xl lg:text-6xl">
-              {confirmedBooking
-                ? "Your Table Is Reserved"
-                : "Reserve Your Seat at the Dispensary"}
+              Reserve a Table
             </h1>
 
             <div className="mx-auto mt-4 h-px w-16 bg-[#426680]" />
 
             <p className="mt-5 text-base leading-relaxed text-[#7A5036] sm:text-lg">
-              {confirmedBooking
-                ? "We have logged your seating preferences and prepared your table pass below. We look forward to welcoming you."
-                : "Select your preferred acoustic environment, arrival time, and party size for table service, quiet study, or a guided single-origin tasting."}
+              Reserve your preferred corner of the dispensary—from sunlit window banquettes to front-row seats at our ceramic pour-over bar.
             </p>
           </div>
         </div>
       </section>
 
       {/* =====================================================================
-          SECTION 2: CONFIRMATION CARD OR INTERACTIVE FORM (Soft Off-White #F5F6F7)
+          SECTION 2: RESERVATION FORM & CAFE DETAILS (Soft Off-White #F5F6F7)
       ====================================================================== */}
-      <section className="bg-[#F5F6F7] py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          {confirmedBooking ? (
-            /* ===============================================================
-               CONFIRMED RESERVATION SUMMARY CARD
-            ================================================================ */
-            <div className="mx-auto max-w-2xl">
-              <div className="overflow-hidden rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] shadow-sm">
-                {/* Top Dispensary Pass Header */}
-                <div className="flex flex-col justify-between gap-4 border-b border-[#D0D5DA] bg-[#E2E4E6]/60 px-6 py-6 sm:flex-row sm:items-center sm:px-8">
-                  <div className="flex items-center gap-3.5">
-                    <BrandMark size={48} />
+      <section className="border-b border-[#D0D5DA] bg-[#F5F6F7] py-14 sm:py-20">
+        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+          {/* Left 7 Columns: Live Booking Form or Confirmation Pass */}
+          <div className="lg:col-span-7">
+            {confirmedBooking ? (
+              <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-7 shadow-2xs sm:p-10">
+                <div className="flex items-center justify-between border-b border-[#D0D5DA] pb-6">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#426680] bg-[#A8CBE0]/60 text-[#0F5278]">
+                      <CheckCircle2 className="h-6 w-6" />
+                    </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#A8CBE0]/80 px-2.5 py-0.5 text-xs font-semibold text-[#2B1608]">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[#0F5278]" />
-                          Confirmed
-                        </span>
-                        <span className="tabular-prices text-xs font-semibold tracking-wider text-[#7A5036] uppercase">
-                          Ref #{confirmedBooking.reference}
-                        </span>
-                      </div>
-                      <h2 className="font-editorial mt-1 text-2xl font-semibold text-[#2B1608] sm:text-3xl">
-                        {confirmedBooking.guestName}
+                      <span className="inline-block rounded-full bg-[#A8CBE0]/75 px-3 py-0.5 text-[11px] font-bold tracking-wider text-[#2B1608] uppercase">
+                        Request Logged
+                      </span>
+                      <h2 className="font-editorial mt-1 text-3xl font-semibold text-[#2B1608]">
+                        Reservation Pass
                       </h2>
                     </div>
                   </div>
-
-                  <div className="text-left sm:text-right">
-                    <p className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
-                      Party Allocation
-                    </p>
-                    <p className="font-editorial text-xl font-semibold text-[#0F5278]">
-                      {confirmedBooking.partyLabel}
-                    </p>
-                  </div>
+                  <BrandMark size={44} />
                 </div>
 
-                {/* Reservation Details Grid */}
-                <div className="space-y-6 p-6 sm:p-8">
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] p-4">
-                      <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#7A5036] uppercase">
-                        <CalendarDays className="h-3.5 w-3.5 text-[#426680]" />
-                        Date &amp; Arrival Window
-                      </p>
-                      <p className="mt-1.5 text-sm font-semibold text-[#2B1608]">
-                        {confirmedBooking.dateFormatted}
-                      </p>
-                      <p className="tabular-prices mt-0.5 text-sm font-bold text-[#0F5278]">
-                        {confirmedBooking.timeSlot}
-                      </p>
-                    </div>
+                <p className="mt-5 text-sm leading-relaxed text-[#7A5036]">
+                  Thank you,{" "}
+                  <strong className="text-[#2B1608]">
+                    {confirmedBooking.full_name}
+                  </strong>
+                  . Your table request has been sent directly to our host desk. We hold reserved tables for 15 minutes past your scheduled arrival.
+                </p>
 
-                    <div className="rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] p-4">
-                      <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#7A5036] uppercase">
-                        <Armchair className="h-3.5 w-3.5 text-[#426680]" />
-                        Seating Environment
-                      </p>
-                      <p className="mt-1.5 text-sm font-semibold text-[#2B1608]">
-                        {confirmedBooking.zoneName}
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#7A5036]">
-                        {confirmedBooking.zoneSubtitle}
-                      </p>
-                    </div>
+                <dl className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#D0D5DA] bg-[#F5F6F7] p-5 sm:grid-cols-2">
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
+                      Date &amp; Arrival Time
+                    </dt>
+                    <dd className="tabular-prices mt-1 text-sm font-bold text-[#2B1608]">
+                      {confirmedBooking.date} · {confirmedBooking.time_slot}
+                    </dd>
                   </div>
 
-                  {/* Contact & Notes Summary */}
-                  <div className="divide-y divide-[#D0D5DA] rounded-xl border border-[#D0D5DA] bg-[#FFFFFF] px-4">
-                    <div className="flex flex-col justify-between gap-1 py-3 text-sm sm:flex-row">
-                      <span className="text-[#7A5036]">Confirmation Sent To</span>
-                      <span className="font-semibold text-[#2B1608]">
-                        {confirmedBooking.guestEmail}
-                      </span>
+                  <div>
+                    <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
+                      Party Size
+                    </dt>
+                    <dd className="tabular-prices mt-1 text-sm font-bold text-[#2B1608]">
+                      {confirmedBooking.party_size}{" "}
+                      {confirmedBooking.party_size === 1 ? "Guest" : "Guests"}
+                    </dd>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
+                      Preferred Seating Zone
+                    </dt>
+                    <dd className="mt-1 text-sm font-bold text-[#0F5278]">
+                      {confirmedBooking.seating_preference}
+                    </dd>
+                  </div>
+
+                  {confirmedBooking.notes && (
+                    <div className="sm:col-span-2">
+                      <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
+                        Special Notes
+                      </dt>
+                      <dd className="mt-1 text-xs text-[#2B1608]">
+                        {confirmedBooking.notes}
+                      </dd>
                     </div>
-                    <div className="flex flex-col justify-between gap-1 py-3 text-sm sm:flex-row">
-                      <span className="text-[#7A5036]">Contact Telephone</span>
-                      <span className="tabular-prices font-semibold text-[#2B1608]">
-                        {confirmedBooking.guestPhone}
-                      </span>
-                    </div>
-                    <div className="flex flex-col justify-between gap-1 py-3 text-sm sm:flex-row">
-                      <span className="text-[#7A5036]">Café Address</span>
-                      <span className="font-semibold text-[#2B1608]">
-                        {CAFE_INFO.address}, {CAFE_INFO.cityStateZip}
-                      </span>
-                    </div>
-                    {confirmedBooking.specialNotes && (
-                      <div className="py-3 text-sm">
-                        <span className="block text-[#7A5036]">
-                          Hospitality &amp; Dietary Notes
-                        </span>
-                        <p className="mt-1 font-medium text-[#2B1608]">
-                          “{confirmedBooking.specialNotes}”
-                        </p>
-                      </div>
+                  )}
+                </dl>
+
+                <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={handleCopyConfirmation}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-[#426680] bg-[#FFFFFF] px-5 py-3 text-xs font-semibold text-[#0F5278] transition-colors hover:bg-[#F5F6F7]"
+                  >
+                    {copiedPass ? (
+                      <>
+                        <Check className="h-4 w-4" />
+                        Details Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4" />
+                        Copy Reservation Summary
+                      </>
                     )}
-                  </div>
+                  </button>
 
-                  {/* Action Buttons */}
-                  <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-                    <button
-                      type="button"
-                      onClick={handleCopyConfirmation}
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0F5278] px-6 py-3 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680]"
-                    >
-                      {copiedSummary ? (
-                        <>
-                          <Check className="h-4 w-4" />
-                          Pass Copied to Clipboard
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="h-4 w-4" />
-                          Copy Reservation Details
-                        </>
-                      )}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleResetReservation}
-                      className="inline-flex items-center justify-center gap-2 rounded-full border border-[#426680] bg-[#FFFFFF] px-6 py-3 text-sm font-semibold text-[#0F5278] transition-colors hover:border-[#0F5278] hover:bg-[#F5F6F7]"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      Modify Booking
-                    </button>
-                  </div>
-
-                  <div className="border-t border-[#D0D5DA] pt-4 text-center">
-                    <button
-                      type="button"
-                      onClick={() => onNavigate("menu")}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5278] transition-colors hover:text-[#426680]"
-                    >
-                      Preview Seasonal Menu &amp; Pour-Over Flight Before Your Visit
-                      <ArrowRight className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetForm}
+                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0F5278] px-5 py-3 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680]"
+                  >
+                    Book Another Table
+                  </button>
                 </div>
               </div>
-            </div>
-          ) : (
-            /* ===============================================================
-               INTERACTIVE RESERVATION FORM + LIVE SUMMARY SIDEBAR
-            ================================================================ */
-            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-              {/* Left Column: 3-Step Reservation Form */}
+            ) : (
               <form
                 onSubmit={handleSubmit}
                 noValidate
-                className="space-y-8 rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-10 lg:col-span-8"
+                className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-9"
               >
-                {/* STEP 1: SEATING PREFERENCE */}
-                <div>
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#426680] bg-[#F5F6F7] font-editorial text-xs font-semibold text-[#0F5278]">
-                      01
-                    </span>
-                    <h2 className="font-editorial text-2xl font-semibold text-[#2B1608] sm:text-3xl">
-                      Choose Seating Environment
-                    </h2>
-                  </div>
-                  <p className="mt-1 text-sm text-[#7A5036]">
-                    Select the atmosphere best suited to your visit.
-                  </p>
-
-                  <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {SEATING_ZONES.map((zone) => {
-                      const IconComponent = ZONE_ICONS[zone.id] || Armchair;
-                      const isSelected = seatingZone === zone.id;
-                      return (
-                        <button
-                          key={zone.id}
-                          type="button"
-                          onClick={() => handleZoneChange(zone.id)}
-                          aria-pressed={isSelected}
-                          className={`flex flex-col justify-between rounded-xl border p-5 text-left transition-all duration-200 ${
-                            isSelected
-                              ? "border-2 border-[#0F5278] bg-[#F5F6F7] shadow-2xs"
-                              : "border-[#D0D5DA] bg-[#FFFFFF] hover:border-[#426680]"
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className={`flex h-9 w-9 items-center justify-center rounded-full border ${
-                                  isSelected
-                                    ? "border-[#0F5278] bg-[#0F5278] text-[#FFFFFF]"
-                                    : "border-[#426680] bg-[#F5F6F7] text-[#0F5278]"
-                                }`}
-                              >
-                                <IconComponent className="h-4 w-4" />
-                              </span>
-                              <span className="tabular-prices text-xs font-semibold text-[#426680]">
-                                {zone.capacityLabel}
-                              </span>
-                            </div>
-
-                            <h3 className="font-editorial mt-3.5 text-xl font-semibold text-[#2B1608]">
-                              {zone.name}
-                            </h3>
-                            <p className="text-xs font-medium text-[#7A5036]">
-                              {zone.subtitle}
-                            </p>
-                            <p className="mt-2.5 text-xs leading-relaxed text-[#7A5036]">
-                              {zone.description}
-                            </p>
-                          </div>
-
-                          <div className="mt-4 flex flex-wrap gap-1.5 pt-2">
-                            {zone.tags.map((tag) => (
-                              <span
-                                key={tag}
-                                className="rounded-full bg-[#A8CBE0]/65 px-2.5 py-0.5 text-[11px] font-semibold text-[#2B1608]"
-                              >
-                                {tag}
-                              </span>
-                            ))}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
+                <div className="border-b border-[#D0D5DA] pb-5">
+                  <span className="text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
+                    Direct Table Dispatch
+                  </span>
+                  <h2 className="font-editorial mt-1 text-3xl font-semibold text-[#2B1608]">
+                    Guest &amp; Seating Details
+                  </h2>
                 </div>
 
-                {/* STEP 2: DATE, PARTY SIZE & ARRIVAL TIME */}
-                <div className="border-t border-[#D0D5DA] pt-8">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#426680] bg-[#F5F6F7] font-editorial text-xs font-semibold text-[#0F5278]">
-                      02
-                    </span>
-                    <h2 className="font-editorial text-2xl font-semibold text-[#2B1608] sm:text-3xl">
-                      Date, Party Size &amp; Time Slot
-                    </h2>
+                {formError && (
+                  <div
+                    role="alert"
+                    className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#7A5036]/45 bg-[#F5F6F7] p-3.5 text-xs text-[#2B1608]"
+                  >
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#7A5036]" />
+                    <span>{formError}</span>
                   </div>
+                )}
 
-                  {/* Date & Party Size Row */}
-                  <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-12">
-                    <div className="md:col-span-5">
+                <div className="mt-6 space-y-5">
+                  {/* Date & Party Size */}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
                       <label
-                        htmlFor="booking-date"
-                        className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#2B1608] uppercase"
+                        htmlFor="res-date"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]"
                       >
                         <CalendarDays className="h-3.5 w-3.5 text-[#0F5278]" />
                         Reservation Date *
                       </label>
                       <input
-                        id="booking-date"
+                        id="res-date"
                         type="date"
-                        min={getTodayISO()}
+                        min={todayStr}
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
-                        className="tabular-prices mt-2 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-4 py-2.5 text-sm font-medium text-[#2B1608]"
+                        className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
                       />
-                      {errors.date && (
-                        <p className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[#7A5036]">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
-                          {errors.date}
-                        </p>
-                      )}
                     </div>
 
-                    <div className="md:col-span-7">
-                      <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#2B1608] uppercase">
-                        <Users className="h-3.5 w-3.5 text-[#0F5278]" />
-                        Party Size *
-                      </span>
-                      <div className="mt-2 flex flex-wrap gap-2">
-                        {PARTY_SIZES.map((option) => {
-                          const isSelected = partySize === option.value;
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              onClick={() => handlePartySizeChange(option.value)}
-                              className={`tabular-prices rounded-full px-3.5 py-2 text-xs font-semibold transition-colors ${
-                                isSelected
-                                  ? "bg-[#0F5278] text-[#FFFFFF]"
-                                  : "border border-[#D0D5DA] bg-[#F5F6F7] text-[#2B1608] hover:border-[#426680]"
-                              }`}
-                            >
-                              {option.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Time Slot Groups */}
-                  <div className="mt-6">
-                    <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#2B1608] uppercase">
-                      <Clock className="h-3.5 w-3.5 text-[#0F5278]" />
-                      Select Arrival Time *
-                    </span>
-
-                    <div className="mt-3 space-y-4">
-                      {TIME_SLOT_GROUPS.map((group) => (
-                        <div key={group.period}>
-                          <p className="text-xs font-medium text-[#7A5036]">
-                            {group.period}
-                          </p>
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {group.slots.map((slot) => {
-                              const isSlotSelected = timeSlot === slot;
-                              return (
-                                <button
-                                  key={slot}
-                                  type="button"
-                                  onClick={() => setTimeSlot(slot)}
-                                  className={`tabular-prices rounded-lg px-3.5 py-2 text-xs font-semibold transition-all ${
-                                    isSlotSelected
-                                      ? "bg-[#0F5278] text-[#FFFFFF] shadow-2xs"
-                                      : "border border-[#D0D5DA] bg-[#FFFFFF] text-[#2B1608] hover:border-[#426680] hover:bg-[#F5F6F7]"
-                                  }`}
-                                >
-                                  {slot}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-
-                    {errors.timeSlot && (
-                      <p className="mt-2 flex items-center gap-1 text-xs font-medium text-[#7A5036]">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
-                        {errors.timeSlot}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* STEP 3: GUEST CONTACT DETAILS & SPECIAL NOTES */}
-                <div className="border-t border-[#D0D5DA] pt-8">
-                  <div className="flex items-center gap-2.5">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-[#426680] bg-[#F5F6F7] font-editorial text-xs font-semibold text-[#0F5278]">
-                      03
-                    </span>
-                    <h2 className="font-editorial text-2xl font-semibold text-[#2B1608] sm:text-3xl">
-                      Guest Details &amp; Notes
-                    </h2>
-                  </div>
-
-                  <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
                     <div>
                       <label
-                        htmlFor="guest-name"
+                        htmlFor="res-party"
+                        className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]"
+                      >
+                        <Users className="h-3.5 w-3.5 text-[#0F5278]" />
+                        Party Size *
+                      </label>
+                      <select
+                        id="res-party"
+                        value={partySize}
+                        onChange={(e) => setPartySize(Number(e.target.value))}
+                        className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
+                      >
+                        {[1, 2, 3, 4, 5, 6, 8].map((count) => (
+                          <option key={count} value={count}>
+                            {count} {count === 1 ? "Guest" : "Guests"}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Time Slot Pills */}
+                  <div>
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]">
+                      <Clock className="h-3.5 w-3.5 text-[#0F5278]" />
+                      Preferred Arrival Time *
+                    </span>
+                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      {TIME_SLOTS.map((slot) => {
+                        const active = timeSlot === slot;
+                        return (
+                          <button
+                            key={slot}
+                            type="button"
+                            onClick={() => setTimeSlot(slot)}
+                            className={`tabular-prices rounded-xl border py-2 text-xs font-semibold transition-colors ${
+                              active
+                                ? "border-[#0F5278] bg-[#0F5278] text-[#FFFFFF]"
+                                : "border-[#D0D5DA] bg-[#F5F6F7] text-[#2B1608] hover:border-[#426680]"
+                            }`}
+                          >
+                            {slot}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Seating Zone Cards */}
+                  <div>
+                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]">
+                      <MapPin className="h-3.5 w-3.5 text-[#0F5278]" />
+                      Seating Preference *
+                    </span>
+                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      {SEATING_ZONES.map((zone) => {
+                        const active = seatingPreference === zone.id;
+                        return (
+                          <button
+                            key={zone.id}
+                            type="button"
+                            onClick={() => setSeatingPreference(zone.id)}
+                            className={`rounded-xl border p-3.5 text-left transition-all ${
+                              active
+                                ? "border-[#0F5278] bg-[#A8CBE0]/30"
+                                : "border-[#D0D5DA] bg-[#F5F6F7] hover:border-[#426680]"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-[#2B1608]">
+                                {zone.title}
+                              </span>
+                              <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#0F5278]">
+                                {zone.capacity}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-[#7A5036]">
+                              {zone.description}
+                            </p>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Contact Inputs */}
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                      <label
+                        htmlFor="res-name"
                         className="block text-xs font-semibold text-[#2B1608]"
                       >
                         Full Name *
                       </label>
                       <input
-                        id="guest-name"
+                        id="res-name"
                         type="text"
-                        value={guestName}
-                        onChange={(e) => setGuestName(e.target.value)}
-                        placeholder="Julian Mercer"
-                        className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608] placeholder:text-[#7A5036]/60"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Aaron Avanceña"
+                        className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
                       />
-                      {errors.guestName && (
-                        <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[#7A5036]">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
-                          {errors.guestName}
-                        </p>
-                      )}
                     </div>
 
                     <div>
                       <label
-                        htmlFor="guest-email"
+                        htmlFor="res-email"
                         className="block text-xs font-semibold text-[#2B1608]"
                       >
                         Email Address *
                       </label>
                       <input
-                        id="guest-email"
+                        id="res-email"
                         type="email"
-                        value={guestEmail}
-                        onChange={(e) => setGuestEmail(e.target.value)}
-                        placeholder="julian@example.com"
-                        className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608] placeholder:text-[#7A5036]/60"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="guest@example.com"
+                        className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
                       />
-                      {errors.guestEmail && (
-                        <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[#7A5036]">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
-                          {errors.guestEmail}
-                        </p>
-                      )}
                     </div>
 
                     <div>
                       <label
-                        htmlFor="guest-phone"
+                        htmlFor="res-phone"
                         className="block text-xs font-semibold text-[#2B1608]"
                       >
                         Phone Number *
                       </label>
                       <input
-                        id="guest-phone"
+                        id="res-phone"
                         type="tel"
-                        value={guestPhone}
-                        onChange={(e) => setGuestPhone(e.target.value)}
-                        placeholder="(503) 555-0148"
-                        className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608] placeholder:text-[#7A5036]/60"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="(555) 234-5678"
+                        className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
                       />
-                      {errors.guestPhone && (
-                        <p className="mt-1 flex items-center gap-1 text-xs font-medium text-[#7A5036]">
-                          <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
-                          {errors.guestPhone}
-                        </p>
-                      )}
                     </div>
                   </div>
 
-                  {/* Special Notes + One-Tap Hospitality Presets */}
-                  <div className="mt-5">
+                  {/* Notes */}
+                  <div>
                     <label
-                      htmlFor="special-notes"
+                      htmlFor="res-notes"
                       className="block text-xs font-semibold text-[#2B1608]"
                     >
-                      Special Requests or Dietary Notes (Optional)
+                      Occasion, Dietary Needs, or Event Inquiry (Optional)
                     </label>
-
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {SPECIAL_NOTE_PRESETS.map((preset) => {
-                        const isIncluded = specialNotes.includes(preset);
-                        return (
-                          <button
-                            key={preset}
-                            type="button"
-                            onClick={() => toggleNotePreset(preset)}
-                            className={`rounded-full px-3 py-1 text-[11px] font-semibold transition-colors ${
-                              isIncluded
-                                ? "bg-[#0F5278] text-[#FFFFFF]"
-                                : "bg-[#A8CBE0]/60 text-[#2B1608] hover:bg-[#A8CBE0]"
-                            }`}
-                          >
-                            {isIncluded ? `✓ ${preset}` : `+ ${preset}`}
-                          </button>
-                        );
-                      })}
-                    </div>
-
                     <textarea
-                      id="special-notes"
-                      rows={3}
-                      value={specialNotes}
-                      onChange={(e) => setSpecialNotes(e.target.value)}
-                      placeholder="Let us know about accessibility needs, stroller space, or single-origin tasting preferences..."
-                      className="mt-2.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608] placeholder:text-[#7A5036]/60"
+                      id="res-notes"
+                      rows={2}
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                      placeholder="Pour-over flight request, stroller space, or private catering inquiry..."
+                      className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
                     />
                   </div>
-                </div>
 
-                {/* Submit Bar */}
-                <div className="flex flex-col items-center justify-between gap-4 border-t border-[#D0D5DA] pt-6 sm:flex-row">
-                  <p className="text-xs text-[#7A5036]">
-                    No deposit required for parties under 7 guests. Instant confirmation.
-                  </p>
                   <button
                     type="submit"
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5278] px-8 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#426680] sm:w-auto"
+                    disabled={submitting}
+                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5278] px-6 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#426680] disabled:cursor-not-allowed disabled:opacity-65"
                   >
-                    <CalendarDays className="h-4 w-4" />
-                    Confirm Table Reservation
+                    {submitting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        Confirming Availability...
+                      </>
+                    ) : (
+                      <>
+                        <CalendarDays className="h-4 w-4" />
+                        Request Table Reservation
+                      </>
+                    )}
                   </button>
                 </div>
               </form>
+            )}
+          </div>
 
-              {/* Right Column: Live Reservation Summary & House Policies */}
-              <aside className="space-y-6 lg:col-span-4">
-                {/* Live Summary Card */}
-                <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-7">
-                  <div className="flex items-center justify-between border-b border-[#D0D5DA] pb-4">
-                    <div>
-                      <p className="text-[11px] font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
-                        Live Itinerary
-                      </p>
-                      <h3 className="font-editorial text-2xl font-semibold text-[#2B1608]">
-                        Reservation Summary
-                      </h3>
-                    </div>
-                    <BrandMark size={40} />
-                  </div>
+          {/* Right 5 Columns: Dispensary Hours & Private Group Info */}
+          <aside className="space-y-6 lg:col-span-5">
+            <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-8">
+              <span className="text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
+                Visit the Roastery
+              </span>
+              <h3 className="font-editorial mt-1 text-2xl font-semibold text-[#2B1608]">
+                Hours &amp; Location
+              </h3>
 
-                  <dl className="mt-5 space-y-4 text-sm">
-                    <div className="flex items-start justify-between gap-3">
-                      <dt className="text-[#7A5036]">Seating Zone</dt>
-                      <dd className="text-right font-semibold text-[#2B1608]">
-                        {activeZone.name}
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-3">
-                      <dt className="text-[#7A5036]">Date</dt>
-                      <dd className="text-right font-semibold text-[#2B1608]">
-                        {formatReadableDate(date)}
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-3">
-                      <dt className="text-[#7A5036]">Arrival Time</dt>
-                      <dd className="tabular-prices text-right font-bold text-[#0F5278]">
-                        {timeSlot || "—"}
-                      </dd>
-                    </div>
-                    <div className="flex items-start justify-between gap-3">
-                      <dt className="text-[#7A5036]">Party Size</dt>
-                      <dd className="tabular-prices text-right font-semibold text-[#2B1608]">
-                        {activePartyLabel}
-                      </dd>
-                    </div>
-                  </dl>
+              <ul className="mt-4 divide-y divide-[#D0D5DA] text-sm">
+                {CAFE_INFO.hours.map((slot) => (
+                  <li
+                    key={slot.days}
+                    className="flex items-center justify-between py-3"
+                  >
+                    <span className="font-medium text-[#2B1608]">
+                      {slot.days}
+                    </span>
+                    <span className="tabular-prices text-[#7A5036]">
+                      {slot.time}
+                    </span>
+                  </li>
+                ))}
+              </ul>
 
-                  <div className="mt-6 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] p-4 text-xs">
-                    <p className="flex items-center gap-1.5 font-semibold text-[#2B1608]">
-                      <MapPin className="h-3.5 w-3.5 text-[#0F5278]" />
-                      {CAFE_INFO.name} · {CAFE_INFO.address}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1.5 text-[#7A5036]">
-                      <Phone className="h-3.5 w-3.5 text-[#426680]" />
-                      Need same-day assistance? Call {CAFE_INFO.phone}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Hospitality Guidelines Card */}
-                <div className="rounded-2xl border border-[#D0D5DA] bg-[#E2E4E6] p-6 sm:p-7">
-                  <div className="flex items-center gap-2 text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
-                    <Info className="h-4 w-4 text-[#0F5278]" />
-                    Table Service Notes
-                  </div>
-                  <h3 className="font-editorial mt-2 text-2xl font-semibold text-[#2B1608]">
-                    Dispensary Etiquette
-                  </h3>
-
-                  <ul className="mt-4 space-y-4">
-                    {BOOKING_POLICIES.map((policy) => (
-                      <li
-                        key={policy.title}
-                        className="border-t border-[#D0D5DA] pt-3 first:border-t-0 first:pt-0"
-                      >
-                        <p className="text-xs font-semibold text-[#2B1608]">
-                          {policy.title}
-                        </p>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[#7A5036]">
-                          {policy.detail}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </aside>
+              <div className="mt-4 space-y-2.5 border-t border-[#D0D5DA] pt-4 text-xs text-[#2B1608]">
+                <p className="flex items-start gap-2">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0F5278]" />
+                  <span>
+                    {CAFE_INFO.address}, {CAFE_INFO.cityStateZip}
+                  </span>
+                </p>
+                <p className="tabular-prices flex items-center gap-2">
+                  <Phone className="h-4 w-4 shrink-0 text-[#0F5278]" />
+                  <span>{CAFE_INFO.phone}</span>
+                </p>
+                <p className="flex items-center gap-2">
+                  <Mail className="h-4 w-4 shrink-0 text-[#0F5278]" />
+                  <span>{CAFE_INFO.email}</span>
+                </p>
+              </div>
             </div>
-          )}
+
+            <div className="rounded-2xl border border-[#D0D5DA] bg-[#E2E4E6] p-6 sm:p-8">
+              <span className="inline-block rounded-full bg-[#A8CBE0]/75 px-3 py-1 text-xs font-semibold text-[#2B1608]">
+                Private Gatherings &amp; Workshops
+              </span>
+              <h3 className="font-editorial mt-3 text-2xl font-semibold text-[#2B1608]">
+                Planning a Tasting or Mobile Bar?
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#7A5036]">
+                Explore our private espresso cart catering packages and weekend sensory calibration classes before finalizing your date.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigate("products")}
+                className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#426680] bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#0F5278] transition-colors hover:bg-[#0F5278] hover:text-[#FFFFFF]"
+              >
+                View Catering &amp; Workshops
+              </button>
+            </div>
+          </aside>
         </div>
       </section>
     </div>
