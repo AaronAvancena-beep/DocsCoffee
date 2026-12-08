@@ -18,14 +18,17 @@ export default function Navbar({ activePage, onNavigate }) {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-[#D0D5DA] bg-[#FFFFFF]/95 backdrop-blur-md">
+   <header
+  className="sticky top-0 z-50 border-b border-[#D0D5DA] bg-cover bg-center"
+  style={{ backgroundImage: "url('/header.png')" }}
+>
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
         {/* Brand Lockup */}
         <button
           type="button"
           onClick={() => handleSelect("home")}
           className="group flex items-center gap-3 text-left"
-          aria-label="Doc’s Coffee Home"
+          aria-label="Docs Coffee Home"
         >
           <BrandMark
             size={44}
@@ -33,7 +36,7 @@ export default function Navbar({ activePage, onNavigate }) {
           />
           <div>
             <span className="font-editorial block text-2xl font-semibold leading-none tracking-tight text-[#2B1608]">
-              Doc’s Coffee
+              Docs Coffee
             </span>
             <span className="mt-1 block text-[11px] font-medium tracking-[0.18em] text-[#7A5036] uppercase">
               Roastery &amp; Café
@@ -50,11 +53,11 @@ export default function Navbar({ activePage, onNavigate }) {
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`relative py-1.5 text-sm font-medium transition-colors duration-200 ${
-                  isActive
-                    ? "text-[#0F5278] font-semibold"
-                    : "text-[#2B1608] hover:text-[#426680]"
-                }`}
+className={`rounded-full px-3 py-1.5 text-base font-bold tracking-wide font-editorial transition-all duration-200 ${
+  isActive
+    ? "bg-[#214371] text-white shadow-sm"
+    : "bg-white/90 text-black hover:bg-[#8AA8C7] hover:text-white"
+}`}
               >
                 {item.label}
                 <span

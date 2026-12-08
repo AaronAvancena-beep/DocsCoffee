@@ -180,7 +180,7 @@ export default function Footer({ onNavigate }) {
 
         {/* Bottom Legal & Navigation Strip */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#D0D5DA] pt-6 text-xs text-[#7A5036] sm:flex-row">
-          <p>© {new Date().getFullYear()} Doc’s Coffee Roasters LLC. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Docs Coffee Roasters LLC. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-6">
             <button
               type="button"

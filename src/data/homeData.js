@@ -1,118 +1,83 @@
+
 export const CAFE_INFO = {
-  name: "Doc’s Coffee",
-  tagline: "Specialty Roastery & Café",
-  address: "418 Mercer Courtyard, Suite 100",
-  cityStateZip: "Portland, OR 97205",
-  phone: "(503) 555-0194",
-  email: "hello@docscoffee.com",
+  name: "Doc's Coffee + Kitchen",
+  tagline: "Coffee, Food & Good Moments",
+  address: "",
+  cityStateZip: "",
+  phone: "+63 969 074 4874",
+  email: "docscoffee75@gmail.com",
+  facebook: "docscoffee+kitchen",
   hours: [
-    { days: "Monday – Friday", time: "7:00 AM – 6:00 PM" },
-    { days: "Saturday – Sunday", time: "7:30 AM – 7:00 PM" },
+    { days: "Everyday", time: "8:00 AM – 9:00 PM" },
   ],
   nfcSlug: "docscoffee.com/table-menu",
 };
 
 export const PHILOSOPHY_PILLARS = [
   {
-    id: "calibration",
+    id: "coffee",
     number: "01",
-    title: "Calibrated Roasting",
-    subtitle: "Small-Batch Thermal Precision",
+    title: "Coffee Made with Care",
+    subtitle: "Your everyday coffee stop",
     description:
-      "Every microlot is profiled on cast-iron drums with refractometer-verified extraction targets, unlocking clarity and natural sweetness without roast bitterness.",
+      "Enjoy a welcoming café experience with coffee and drinks made to brighten your day.",
   },
   {
-    id: "hospitality",
+    id: "food",
     number: "02",
-    title: "Restorative Hospitality",
-    subtitle: "A Calm, Sunlit Sanctuary",
+    title: "Good Food, Good Mood",
+    subtitle: "More than just coffee",
     description:
-      "Founded by a former clinician who traded hospital rounds for a Loring roaster, Doc’s pairs unhurried table service with acoustic warmth and thoughtful detail.",
+      "Pair your favorite drink with something delicious and make every visit a little better.",
   },
   {
-    id: "provenance",
+    id: "moments",
     number: "03",
-    title: "Transparent Provenance",
-    subtitle: "Direct-Trade Harvest Lots",
+    title: "A Place to Unwind",
+    subtitle: "Come as you are",
     description:
-      "We partner directly with high-altitude family estates in Ethiopia, Colombia, and Guatemala—publishing farm elevation, varietal, and harvest date on every bag.",
+      "Whether you're catching up with friends or taking a break, there's always room for a good moment.",
   },
 ];
 
 export const SIGNATURE_DRINKS = [
   {
-    id: "clinical-cortado",
-    name: "The House Cortado",
-    category: "Signature Espresso",
-    price: "$4.75",
-    notes: "Double ristretto of washed Colombian Huila, velvety micro-foamed milk, subtle dark cacao finish.",
-    badges: ["House Signature", "Oat Option"],
-    temp: "Hot · 4.5 oz",
+    id: "coffee-placeholder",
+    name: "Coffee Selection",
+    category: "Coffee",
+    price: "TBA",
+    notes: "Sample menu item — actual drink and description to be added.",
+    image:
+      "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=900&q=85",
   },
   {
-    id: "bergamot-tonic",
-    name: "Bergamot & Espresso Tonic",
-    category: "Cold Brews & Botanicals",
-    price: "$6.25",
-    notes: "Chilled Ethiopian Yirgacheffe espresso layered over artisanal cinchona tonic and cold-pressed Calabrian bergamot.",
-    badges: ["Vegan", "GF", "Botanical"],
-    temp: "Iced · 10 oz",
+    id: "iced-placeholder",
+    name: "Iced Coffee Selection",
+    category: "Iced Drinks",
+    price: "TBA",
+    notes: "Sample menu item — actual drink and description to be added.",
+    image:
+      "https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=900&q=85",
   },
   {
-    id: "cardamom-draft",
-    name: "Smoked Cardamom Draft Latte",
-    category: "Signature Espresso",
-    price: "$6.00",
-    notes: "18-hour cold-steeped single origin infused with green cardamom pods, raw wildflower honey, and silky oat milk.",
-    badges: ["Oat Milk", "GF"],
-    temp: "Chilled · 12 oz",
+    id: "pastry-placeholder",
+    name: "Freshly Baked Treats",
+    category: "Pastries",
+    price: "TBA",
+    notes: "Sample menu item — actual food and description to be added.",
+    image:
+      "https://images.unsplash.com/photo-1509440159596-0249088772ff?w=900&q=85",
   },
   {
-    id: "hinoki-pourover",
-    name: "Kyoto-Style Hinoki Pour-Over",
-    category: "Hand-Poured Single Origins",
-    price: "$6.75",
-    notes: "Hand-brewed at 93°C through ceramic V60; delicate aromatics of white peach, jasmine blossom, and toasted almond.",
-    badges: ["Single Origin", "Vegan", "GF"],
-    temp: "Hot · 10 oz",
+    id: "combo-placeholder",
+    name: "Coffee & Food Pairings",
+    category: "Combos",
+    price: "TBA",
+    notes: "Sample menu category — actual selections to be added.",
+    image:
+      "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?w=900&q=85",
   },
 ];
 
-export const PRESS_HIGHLIGHTS = [
-  {
-    publication: "Roastery Journal",
-    quote: "“An exercise in quiet restraint—where diagnostic precision meets the warmest hospitality in town.”",
-  },
-  {
-    publication: "Kinfolk Table",
-    quote: "“The House Cortado alone warrants a morning detour; crisp, balanced, and memorably silky.”",
-  },
-  {
-    publication: "Specialty Brew Quarterly",
-    quote: "“Doc’s Coffee elevates neighborhood café culture into an unhurried, editorial experience.”",
-  },
-];
-
-export const TESTIMONIALS = [
-  {
-    id: "t1",
-    quote:
-      "Walking into Doc’s feels like exhaling after a long shift. The baristas dial in every pour-over like an art form, and the window bar is my favorite place to read.",
-    author: "Dr. Elena Vance",
-    role: "Regular Guest · Internal Medicine",
-  },
-  {
-    id: "t2",
-    quote:
-      "Their Ethiopian single origin has the cleanest bergamot finish I have tasted outside Tokyo. Even their oat milk cortado holds crisp latte art down to the final sip.",
-    author: "Marcus Thorne",
-    role: "Architectural Designer",
-  },
-  {
-    id: "t3",
-    quote:
-      "Refined without ever feeling pretentious. The staff remembers your grind preference, explains harvest notes warmly, and serves pastries still warm from the deck oven.",
-    author: "Claire Lindqvist",
-    role: "Food & Beverage Editor",
-  },
-];
+export const PRESS_HIGHLIGHTS = [];
+export const TESTIMONIALS = [];
