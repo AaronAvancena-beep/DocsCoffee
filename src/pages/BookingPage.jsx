@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   CalendarDays,
   Clock,
@@ -17,6 +17,17 @@ import BrandMark from "../components/BrandMark";
 import { CAFE_INFO } from "../data/homeData";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { useToast } from "../context/ToastContext";
+import {
+  sanitizeText,
+  isValidEmail,
+  isValidPhone,
+  getSafeErrorMessage,
+  startCooldown,
+  getRemainingCooldown,
+} from "../utils/security";
+
+const RESERVATION_COOLDOWN_KEY = "create_reservation";
+const RESERVATION_COOLDOWN_SECONDS = 15;
 
 const SEATING_ZONES = [
   {
@@ -81,28 +92,72 @@ export default function BookingPage({ onNavigate }) {
     SEATING_ZONES[0].id
   );
   const [notes, setNotes] = useState("");
+  const [honeypot, setHoneypot] = useState(""); // Anti-bot trap field
 
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(() =>
+    getRemainingCooldown(RESERVATION_COOLDOWN_KEY)
+  );
+
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [copiedPass, setCopiedPass] = useState(false);
+
+  // Sync 15-second cooldown countdown
+  useEffect(() => {
+    const syncTimer = () => {
+      setCooldownSeconds(getRemainingCooldown(RESERVATION_COOLDOWN_KEY));
+    };
+    syncTimer();
+    const interval = setInterval(syncTimer, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError("");
 
-    if (!fullName.trim()) {
-      setFormError("Please enter your full name for the reservation.");
+    // 1. Honeypot trap: silently abort without calling Supabase if filled
+    if (honeypot.trim() !== "") {
       return;
     }
 
-    if (!email.trim() || !email.includes("@")) {
+    // 2. Submit lock & cooldown check
+    if (submitLockRef.current || submitting) {
+      return;
+    }
+
+    const activeCooldown = getRemainingCooldown(RESERVATION_COOLDOWN_KEY);
+    if (activeCooldown > 0) {
+      setCooldownSeconds(activeCooldown);
+      setFormError(
+        `Please wait ${activeCooldown} second${activeCooldown === 1 ? "" : "s"} before submitting another reservation.`
+      );
+      return;
+    }
+
+    // 3. Sanitize & validate all inputs
+    const cleanName = sanitizeText(fullName, { maxLength: 80 });
+    const cleanEmail = sanitizeText(email, { maxLength: 120 }).toLowerCase();
+    const cleanPhone = sanitizeText(phone, { maxLength: 25 });
+    const cleanNotes = sanitizeText(notes, { maxLength: 300 });
+    const cleanSeating = sanitizeText(seatingPreference, { maxLength: 60 });
+    const cleanSlot = sanitizeText(timeSlot, { maxLength: 30 });
+    const numericParty = Number(partySize);
+
+    if (cleanName.length < 2) {
+      setFormError("Please enter your full name (2–80 characters).");
+      return;
+    }
+
+    if (!isValidEmail(cleanEmail)) {
       setFormError("Please enter a valid email address for confirmation.");
       return;
     }
 
-    if (!phone.trim()) {
-      setFormError("Please enter a contact phone number.");
+    if (!isValidPhone(cleanPhone)) {
+      setFormError("Please enter a valid contact phone number (7–25 digits).");
       return;
     }
 
@@ -111,30 +166,39 @@ export default function BookingPage({ onNavigate }) {
       return;
     }
 
-    if (!isSupabaseConfigured || !supabase) {
-      setFormError(
-        "Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to submit live bookings."
-      );
+    if (Number.isNaN(numericParty) || numericParty < 1 || numericParty > 20) {
+      setFormError("Party size must be between 1 and 20 guests.");
       return;
     }
 
+    if (!isSupabaseConfigured || !supabase) {
+      setFormError("Online reservations are temporarily unavailable. Please call the café directly.");
+      return;
+    }
+
+    submitLockRef.current = true;
     setSubmitting(true);
+
     try {
       const payload = {
-        full_name: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
+        full_name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
         date,
-        time_slot: timeSlot,
-        party_size: Number(partySize),
-        seating_preference: seatingPreference,
-        notes: notes.trim(),
+        time_slot: cleanSlot,
+        party_size: numericParty,
+        seating_preference: cleanSeating,
+        notes: cleanNotes,
         status: "pending",
       };
 
       const { error } = await supabase.from("reservations").insert([payload]);
 
       if (error) throw error;
+
+      // Start 15-second client cooldown
+      startCooldown(RESERVATION_COOLDOWN_KEY, RESERVATION_COOLDOWN_SECONDS);
+      setCooldownSeconds(RESERVATION_COOLDOWN_SECONDS);
 
       setConfirmedBooking(payload);
       showToast({
@@ -143,16 +207,20 @@ export default function BookingPage({ onNavigate }) {
         type: "success",
       });
     } catch (err) {
-      console.error("[Doc’s Coffee] Reservation insert failed:", err);
-      setFormError(
-        err.message || "Unable to submit reservation. Please try again."
+      const safeMsg = getSafeErrorMessage(
+        err,
+        "Unable to submit your table reservation right now. Please try again shortly."
       );
+      setFormError(safeMsg);
       showToast({
-        title: "Reservation Failed",
-        message: err.message,
+        title: safeMsg.toLowerCase().includes("too many requests")
+          ? "Rate Limit Reached"
+          : "Reservation Failed",
+        message: safeMsg,
         type: "error",
       });
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -211,7 +279,6 @@ export default function BookingPage({ onNavigate }) {
       ====================================================================== */}
       <section className="border-b border-[#D0D5DA] bg-[#F5F6F7] py-14 sm:py-20">
         <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          {/* Left 7 Columns: Live Booking Form or Confirmation Pass */}
           <div className="lg:col-span-7">
             {confirmedBooking ? (
               <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-7 shadow-2xs sm:p-10">
@@ -315,6 +382,23 @@ export default function BookingPage({ onNavigate }) {
                 noValidate
                 className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-9"
               >
+                {/* Hidden Honeypot Anti-Bot Field */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none fixed -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                >
+                  <label htmlFor="booking-website-url">Website</label>
+                  <input
+                    id="booking-website-url"
+                    name="website_url"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+
                 <div className="border-b border-[#D0D5DA] pb-5">
                   <span className="text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
                     Direct Table Dispatch
@@ -454,6 +538,7 @@ export default function BookingPage({ onNavigate }) {
                       <input
                         id="res-name"
                         type="text"
+                        maxLength={80}
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Aaron Avanceña"
@@ -471,6 +556,7 @@ export default function BookingPage({ onNavigate }) {
                       <input
                         id="res-email"
                         type="email"
+                        maxLength={120}
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="guest@example.com"
@@ -488,6 +574,7 @@ export default function BookingPage({ onNavigate }) {
                       <input
                         id="res-phone"
                         type="tel"
+                        maxLength={25}
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="(555) 234-5678"
@@ -498,15 +585,21 @@ export default function BookingPage({ onNavigate }) {
 
                   {/* Notes */}
                   <div>
-                    <label
-                      htmlFor="res-notes"
-                      className="block text-xs font-semibold text-[#2B1608]"
-                    >
-                      Occasion, Dietary Needs, or Event Inquiry (Optional)
-                    </label>
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="res-notes"
+                        className="block text-xs font-semibold text-[#2B1608]"
+                      >
+                        Occasion, Dietary Needs, or Event Inquiry (Optional)
+                      </label>
+                      <span className="tabular-prices text-[11px] text-[#7A5036]">
+                        {notes.length}/300
+                      </span>
+                    </div>
                     <textarea
                       id="res-notes"
                       rows={2}
+                      maxLength={300}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Pour-over flight request, stroller space, or private catering inquiry..."
@@ -516,13 +609,18 @@ export default function BookingPage({ onNavigate }) {
 
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || cooldownSeconds > 0}
                     className="flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5278] px-6 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#426680] disabled:cursor-not-allowed disabled:opacity-65"
                   >
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
                         Confirming Availability...
+                      </>
+                    ) : cooldownSeconds > 0 ? (
+                      <>
+                        <Clock className="h-4 w-4" />
+                        Please wait {cooldownSeconds}s...
                       </>
                     ) : (
                       <>

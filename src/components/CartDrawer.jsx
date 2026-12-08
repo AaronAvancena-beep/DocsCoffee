@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   X,
   ShoppingBag,
@@ -13,11 +13,21 @@ import {
   Check,
   Utensils,
   ArrowRight,
+  Clock,
 } from "lucide-react";
 import BrandMark from "./BrandMark";
 import { useCart } from "../context/CartContext";
 import { useToast } from "../context/ToastContext";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
+import {
+  sanitizeText,
+  getSafeErrorMessage,
+  startCooldown,
+  getRemainingCooldown,
+} from "../utils/security";
+
+const ORDER_COOLDOWN_KEY = "place_order";
+const ORDER_COOLDOWN_SECONDS = 15;
 
 export default function CartDrawer({ onNavigateToMenu }) {
   const {
@@ -36,12 +46,29 @@ export default function CartDrawer({ onNavigateToMenu }) {
   const [customerName, setCustomerName] = useState("");
   const [orderType, setOrderType] = useState("Dine-in");
   const [notes, setNotes] = useState("");
+  const [honeypot, setHoneypot] = useState(""); // Anti-bot trap field
+
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const submitLockRef = useRef(false);
+  const [cooldownSeconds, setCooldownSeconds] = useState(() =>
+    getRemainingCooldown(ORDER_COOLDOWN_KEY)
+  );
+
   const [receipt, setReceipt] = useState(null);
   const [copiedReceipt, setCopiedReceipt] = useState(false);
 
-  // Close on Escape key
+  // Sync cooldown countdown every second while active
+  useEffect(() => {
+    const syncTimer = () => {
+      setCooldownSeconds(getRemainingCooldown(ORDER_COOLDOWN_KEY));
+    };
+    syncTimer();
+    const interval = setInterval(syncTimer, 1000);
+    return () => clearInterval(interval);
+  }, [isOpen]);
+
+  // Close drawer on Escape key
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key === "Escape" && isOpen) {
@@ -58,24 +85,51 @@ export default function CartDrawer({ onNavigateToMenu }) {
     e.preventDefault();
     setFormError("");
 
+    // 1. Honeypot trap: silently abort without hitting Supabase if filled
+    if (honeypot.trim() !== "") {
+      return;
+    }
+
+    // 2. Client-side submit lock & cooldown check
+    if (submitLockRef.current || submitting) {
+      return;
+    }
+
+    const activeCooldown = getRemainingCooldown(ORDER_COOLDOWN_KEY);
+    if (activeCooldown > 0) {
+      setCooldownSeconds(activeCooldown);
+      setFormError(
+        `Please wait ${activeCooldown} second${activeCooldown === 1 ? "" : "s"} before submitting another order.`
+      );
+      return;
+    }
+
     if (items.length === 0) {
       setFormError("Your order bag is empty.");
       return;
     }
 
-    if (!customerName.trim()) {
-      setFormError("Please enter your name for barista callout.");
+    // 3. Sanitize & validate inputs
+    const cleanName = sanitizeText(customerName, { maxLength: 80 });
+    const cleanNotes = sanitizeText(notes, { maxLength: 300 });
+    const cleanType =
+      orderType === "Takeout" || orderType === "Dine-in"
+        ? orderType
+        : "Dine-in";
+
+    if (cleanName.length < 2) {
+      setFormError("Please enter your name (at least 2 characters) for barista callout.");
       return;
     }
 
     if (!isSupabaseConfigured || !supabase) {
-      setFormError(
-        "Supabase is not connected. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to place live orders."
-      );
+      setFormError("Online ordering is temporarily unavailable. Please try again shortly.");
       return;
     }
 
+    submitLockRef.current = true;
     setSubmitting(true);
+
     try {
       const rpcItems = items.map((item) => ({
         menu_item_id: item.id,
@@ -85,9 +139,9 @@ export default function CartDrawer({ onNavigateToMenu }) {
       const { data, error } = await supabase.rpc(
         "place_order_and_deduct_inventory",
         {
-          p_customer_name: customerName.trim(),
-          p_order_type: orderType,
-          p_notes: notes.trim(),
+          p_customer_name: cleanName,
+          p_order_type: cleanType,
+          p_notes: cleanNotes,
           p_items: rpcItems,
         }
       );
@@ -96,12 +150,16 @@ export default function CartDrawer({ onNavigateToMenu }) {
         throw error;
       }
 
+      // Engage 15-second anti-spam cooldown on successful order
+      startCooldown(ORDER_COOLDOWN_KEY, ORDER_COOLDOWN_SECONDS);
+      setCooldownSeconds(ORDER_COOLDOWN_SECONDS);
+
       const confirmedReceipt = {
         orderNumber: data?.order_number || "—",
         orderId: data?.order_id || "",
-        customerName: customerName.trim(),
-        orderType,
-        notes: notes.trim(),
+        customerName: cleanName,
+        orderType: cleanType,
+        notes: cleanNotes,
         items: [...items],
         totalAmount: Number(data?.total_amount ?? subtotal),
         placedAt: new Date().toLocaleTimeString([], {
@@ -121,19 +179,21 @@ export default function CartDrawer({ onNavigateToMenu }) {
         type: "success",
       });
     } catch (err) {
-      console.error("[Doc’s Coffee] Order checkout failed:", err);
-      const message =
-        err.message ||
-        "Unable to complete order due to insufficient ingredient stock.";
-      setFormError(message);
+      const safeMsg = getSafeErrorMessage(
+        err,
+        "Unable to place your order right now. Please verify item availability and try again."
+      );
+      setFormError(safeMsg);
       showToast({
-        title: "Order Could Not Be Placed",
-        message,
+        title: safeMsg.toLowerCase().includes("too many requests")
+          ? "Rate Limit Reached"
+          : "Order Could Not Be Placed",
+        message: safeMsg,
         type: "error",
       });
-      // Refresh menu stock in case another guest depleted an ingredient
       triggerMenuRefresh();
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
@@ -172,14 +232,8 @@ export default function CartDrawer({ onNavigateToMenu }) {
       aria-labelledby="cart-drawer-title"
       className="fixed inset-0 z-50 flex justify-end bg-[#2B1608]/45 backdrop-blur-xs"
     >
-      {/* Backdrop click to close */}
-      <div
-        className="flex-1"
-        onClick={closeCart}
-        aria-hidden="true"
-      />
+      <div className="flex-1" onClick={closeCart} aria-hidden="true" />
 
-      {/* Slide-Over Panel */}
       <aside className="animate-drawer-left flex h-full w-full max-w-md flex-col border-l border-[#D0D5DA] bg-[#FFFFFF] text-[#2B1608] shadow-2xl">
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-[#D0D5DA] bg-[#F5F6F7] px-6 py-4">
@@ -215,9 +269,6 @@ export default function CartDrawer({ onNavigateToMenu }) {
         {/* Drawer Body */}
         <div className="flex-1 overflow-y-auto px-6 py-6">
           {receipt ? (
-            /* ===============================================================
-               ORDER CONFIRMATION RECEIPT
-            ================================================================ */
             <div className="space-y-6">
               <div className="rounded-2xl border border-[#D0D5DA] bg-[#F5F6F7] p-6 text-center">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#426680] bg-[#A8CBE0]/60 text-[#0F5278]">
@@ -237,7 +288,6 @@ export default function CartDrawer({ onNavigateToMenu }) {
                 </p>
               </div>
 
-              {/* Itemized Receipt Breakdown */}
               <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-5">
                 <div className="flex items-center justify-between border-b border-[#D0D5DA] pb-3">
                   <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#7A5036] uppercase">
@@ -320,9 +370,6 @@ export default function CartDrawer({ onNavigateToMenu }) {
               </div>
             </div>
           ) : items.length === 0 ? (
-            /* ===============================================================
-               EMPTY CART STATE
-            ================================================================ */
             <div className="flex h-full flex-col items-center justify-center text-center">
               <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[#426680] bg-[#F5F6F7] text-[#0F5278]">
                 <Utensils className="h-6 w-6" />
@@ -346,9 +393,6 @@ export default function CartDrawer({ onNavigateToMenu }) {
               </button>
             </div>
           ) : (
-            /* ===============================================================
-               ACTIVE CART ITEMS & CHECKOUT FORM
-            ================================================================ */
             <div className="space-y-6">
               {/* Cart Line Items */}
               <ul className="divide-y divide-[#D0D5DA] rounded-2xl border border-[#D0D5DA] bg-[#F5F6F7] px-4">
@@ -420,6 +464,23 @@ export default function CartDrawer({ onNavigateToMenu }) {
                 noValidate
                 className="space-y-4"
               >
+                {/* Hidden Honeypot Anti-Bot Field */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none fixed -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                >
+                  <label htmlFor="cart-website-url">Website</label>
+                  <input
+                    id="cart-website-url"
+                    name="website_url"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={honeypot}
+                    onChange={(e) => setHoneypot(e.target.value)}
+                  />
+                </div>
+
                 {formError && (
                   <div
                     role="alert"
@@ -440,6 +501,7 @@ export default function CartDrawer({ onNavigateToMenu }) {
                   <input
                     id="order-customer-name"
                     type="text"
+                    maxLength={80}
                     value={customerName}
                     onChange={(e) => setCustomerName(e.target.value)}
                     placeholder="e.g., Aaron or Table 4"
@@ -473,15 +535,21 @@ export default function CartDrawer({ onNavigateToMenu }) {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="order-notes"
-                    className="block text-xs font-semibold text-[#2B1608]"
-                  >
-                    Preparation Notes (Optional)
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label
+                      htmlFor="order-notes"
+                      className="block text-xs font-semibold text-[#2B1608]"
+                    >
+                      Preparation Notes (Optional)
+                    </label>
+                    <span className="tabular-prices text-[11px] text-[#7A5036]">
+                      {notes.length}/300
+                    </span>
+                  </div>
                   <textarea
                     id="order-notes"
                     rows={2}
+                    maxLength={300}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Sub oat milk, extra hot, or warmed pastry..."
@@ -493,7 +561,7 @@ export default function CartDrawer({ onNavigateToMenu }) {
           )}
         </div>
 
-        {/* Sticky Checkout Footer (when cart has items & no active receipt) */}
+        {/* Sticky Checkout Footer */}
         {!receipt && items.length > 0 && (
           <div className="border-t border-[#D0D5DA] bg-[#F5F6F7] px-6 py-5">
             <div className="mb-4 flex items-center justify-between">
@@ -508,13 +576,18 @@ export default function CartDrawer({ onNavigateToMenu }) {
             <button
               type="submit"
               form="cart-checkout-form"
-              disabled={submitting}
+              disabled={submitting || cooldownSeconds > 0}
               className="flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5278] px-6 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#426680] disabled:cursor-not-allowed disabled:opacity-65"
             >
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Sending to Barista Queue...
+                </>
+              ) : cooldownSeconds > 0 ? (
+                <>
+                  <Clock className="h-4 w-4" />
+                  Please wait {cooldownSeconds}s...
                 </>
               ) : (
                 <>

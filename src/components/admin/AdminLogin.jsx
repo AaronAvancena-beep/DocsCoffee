@@ -12,6 +12,11 @@ import {
 import BrandMark from "../BrandMark";
 import { supabase, isSupabaseConfigured } from "../../lib/supabase";
 import { useToast } from "../../context/ToastContext";
+import {
+  sanitizeText,
+  isValidEmail,
+  getSafeErrorMessage,
+} from "../../utils/security";
 
 export default function AdminLogin({ onBackToPublic }) {
   const { showToast } = useToast();
@@ -26,29 +31,33 @@ export default function AdminLogin({ onBackToPublic }) {
     setErrorMessage("");
 
     if (!isSupabaseConfigured || !supabase) {
-      setErrorMessage(
-        "Supabase credentials are missing. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file."
-      );
+      setErrorMessage("Staff authentication service is not configured.");
       return;
     }
 
-    if (!email.trim() || !password) {
-      setErrorMessage("Please enter both your staff email and password.");
+    const cleanEmail = sanitizeText(email, { maxLength: 120 }).toLowerCase();
+
+    if (!isValidEmail(cleanEmail) || !password) {
+      setErrorMessage("Please enter a valid staff email address and password.");
       return;
     }
 
     setSubmitting(true);
     try {
       const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
+        email: cleanEmail,
         password,
       });
 
       if (error) {
-        setErrorMessage(error.message || "Invalid email or password.");
+        const safeMsg = getSafeErrorMessage(
+          error,
+          "Unable to sign in. Please verify your staff email and password."
+        );
+        setErrorMessage(safeMsg);
         showToast({
           title: "Authentication Failed",
-          message: error.message || "Please verify your staff credentials.",
+          message: safeMsg,
           type: "error",
         });
         return;
@@ -60,8 +69,11 @@ export default function AdminLogin({ onBackToPublic }) {
         type: "success",
       });
     } catch (err) {
-      console.error("[Doc’s Coffee] Login error:", err);
-      setErrorMessage("An unexpected error occurred while signing in.");
+      const safeMsg = getSafeErrorMessage(
+        err,
+        "An unexpected error occurred while signing in."
+      );
+      setErrorMessage(safeMsg);
     } finally {
       setSubmitting(false);
     }
@@ -70,7 +82,6 @@ export default function AdminLogin({ onBackToPublic }) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-[#E2E4E6] px-4 py-12 text-[#2B1608]">
       <div className="animate-page-enter w-full max-w-md">
-        {/* Top Back Link */}
         <button
           type="button"
           onClick={onBackToPublic}
@@ -80,7 +91,6 @@ export default function AdminLogin({ onBackToPublic }) {
           Back to Public Café
         </button>
 
-        {/* Crisp Pure White Login Card */}
         <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-7 shadow-sm sm:p-9">
           <div className="flex flex-col items-center text-center">
             <BrandMark size={54} />
@@ -119,6 +129,7 @@ export default function AdminLogin({ onBackToPublic }) {
                 <input
                   id="admin-email"
                   type="email"
+                  maxLength={120}
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -140,6 +151,7 @@ export default function AdminLogin({ onBackToPublic }) {
                 <input
                   id="admin-password"
                   type={showPassword ? "text" : "password"}
+                  maxLength={128}
                   autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
