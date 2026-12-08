@@ -55,3 +55,46 @@
 .tabular-prices {
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes drawerSlideLeft {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageFadeIn 0.26s ease-out both;
+}
+
+.animate-toast-in {
+  animation: toastSlideIn 0.24s ease-out both;
+}
+
+.animate-drawer-left {
+  animation: drawerSlideLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}

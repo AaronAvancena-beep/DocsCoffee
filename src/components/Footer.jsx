@@ -8,9 +8,11 @@ import {
   Wifi,
   Check,
   ArrowUpRight,
+  ShieldCheck,
 } from "lucide-react";
 import BrandMark from "./BrandMark";
 import { CAFE_INFO } from "../data/homeData";
+import { useToast } from "../context/ToastContext";
 
 const FOOTER_QUICK_LINKS = [
   { label: "Seasonal Menu", page: "menu" },
@@ -20,12 +22,19 @@ const FOOTER_QUICK_LINKS = [
 
 export default function Footer({ onNavigate }) {
   const [copiedNfc, setCopiedNfc] = useState(false);
+  const { showToast } = useToast();
 
   const handleCopyNfcLink = () => {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(`https://${CAFE_INFO.nfcSlug}`);
     }
     setCopiedNfc(true);
+    showToast({
+      title: "Table NFC Link Copied",
+      message: `Copied https://${CAFE_INFO.nfcSlug} to clipboard.`,
+      type: "success",
+      duration: 3000,
+    });
     setTimeout(() => setCopiedNfc(false), 2500);
   };
 
@@ -105,7 +114,7 @@ export default function Footer({ onNavigate }) {
                 <Phone className="h-4 w-4 shrink-0 text-[#426680]" />
                 <a
                   href={`tel:${CAFE_INFO.phone.replace(/[^0-9]/g, "")}`}
-                  className="text-[#2B1608] transition-colors hover:text-[#0F5278]"
+                  className="tabular-prices text-[#2B1608] transition-colors hover:text-[#0F5278]"
                 >
                   {CAFE_INFO.phone}
                 </a>
@@ -162,7 +171,6 @@ export default function Footer({ onNavigate }) {
               </button>
             </div>
 
-            {/* Direct Quick-Links */}
             <div className="mt-4 flex flex-wrap gap-2">
               {FOOTER_QUICK_LINKS.map((link) => (
                 <button
@@ -178,10 +186,13 @@ export default function Footer({ onNavigate }) {
           </div>
         </div>
 
-        {/* Bottom Legal & Navigation Strip */}
+        {/* Bottom Legal, Navigation & Subtle Staff Login Strip */}
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-[#D0D5DA] pt-6 text-xs text-[#7A5036] sm:flex-row">
-          <p>© {new Date().getFullYear()} Doc’s Coffee Roasters LLC. All rights reserved.</p>
-          <div className="flex flex-wrap items-center gap-6">
+          <p>
+            © {new Date().getFullYear()} Doc’s Coffee Roasters LLC. All rights reserved.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-5 sm:gap-6">
             <button
               type="button"
               onClick={() => onNavigate("home")}
@@ -209,6 +220,17 @@ export default function Footer({ onNavigate }) {
               className="transition-colors hover:text-[#0F5278]"
             >
               Reservations
+            </button>
+            <span aria-hidden="true" className="text-[#D0D5DA]">
+              |
+            </span>
+            <button
+              type="button"
+              onClick={() => onNavigate("admin")}
+              className="inline-flex items-center gap-1 font-medium text-[#426680] transition-colors hover:text-[#0F5278]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Staff Login
             </button>
           </div>
         </div>
