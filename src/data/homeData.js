@@ -1,13 +1,13 @@
 export const CAFE_INFO = {
-  name: "Doc’s Coffee",
-  tagline: "Specialty Roastery & Café",
-  address: "418 Mercer Courtyard, Suite 100",
-  cityStateZip: "Portland, OR 97205",
-  phone: "(503) 555-0194",
+  name: "DOCS COFFEE + KITCHEN",
+  tagline: "Kitchen & Café",
+  address: "M. Ponce St., Baliuag",
+  cityStateZip: "Philippines, OR 3006",
+  phone: "+63 969 074 4874",
   email: "hello@docscoffee.com",
   hours: [
-    { days: "Monday – Friday", time: "7:00 AM – 6:00 PM" },
-    { days: "Saturday – Sunday", time: "7:30 AM – 7:00 PM" },
+    { days: "Monday – Friday", time: "8:00 AM – 9:00 PM" },
+    { days: "Saturday – Sunday", time: "8:00 AM – 9:00 PM" },
   ],
   nfcSlug: "docscoffee.com/table-menu",
 };

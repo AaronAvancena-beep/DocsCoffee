@@ -1,6 +1,8 @@
+
 import React, { useState, useEffect } from "react";
 import { Menu, X, CalendarDays, ShoppingBag } from "lucide-react";
 import BrandMark from "./BrandMark";
+import "./Navbar.css";
 
 const NAV_ITEMS = [
   { id: "home", path: "/", label: "Home" },
@@ -23,6 +25,7 @@ export default function Navbar({
         setMobileOpen(false);
       }
     };
+
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [mobileOpen]);
@@ -33,25 +36,27 @@ export default function Navbar({
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#D0D5DA] bg-[#FFFFFF]/95 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
-        {/* Brand Lockup */}
+    <header className="navbar-shell sticky top-0 z-40">
+      <div className="navbar-inner mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6 lg:px-8">
+
+        {/* Brand */}
         <button
           type="button"
           onClick={() => handleSelect("home")}
           className="group flex items-center gap-3 text-left"
-          aria-label="Doc’s Coffee Home"
+          aria-label="Docs Coffee Home"
         >
           <BrandMark
             size={44}
             className="group-hover:scale-[1.03] group-hover:border-[#0F5278]"
           />
+
           <div>
-            <span className="font-editorial block text-2xl font-semibold leading-none tracking-tight text-[#2B1608]">
-              Doc’s Coffee
-            </span>
-            <span className="mt-1 block text-[11px] font-medium tracking-[0.18em] text-[#7A5036] uppercase">
-              Roastery &amp; Café
+           <span className="block text-2xl font-bold leading-none tracking-tight text-[#2C130B] normal-case">
+  DOCS COFFEE
+</span>
+            <span className="mt-1 block text-[11px] font-semibold tracking-[0.18em] text-[#4A2413] uppercase">
+              Kitchen &amp; Café
             </span>
           </div>
         </button>
@@ -63,23 +68,18 @@ export default function Navbar({
         >
           {NAV_ITEMS.map((item) => {
             const isActive = activePage === item.id;
+
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => handleSelect(item.id)}
-                className={`relative py-1.5 text-sm font-medium transition-colors duration-200 ${
-                  isActive
-                    ? "font-semibold text-[#0F5278]"
-                    : "text-[#2B1608] hover:text-[#426680]"
+                className={`navbar-link relative py-1.5 text-sm font-semibold transition-colors duration-200 ${
+                  isActive ? "active" : ""
                 }`}
               >
                 {item.label}
-                <span
-                  className={`absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-[#0F5278] transition-all duration-200 ${
-                    isActive ? "scale-x-100 opacity-100" : "scale-x-0 opacity-0"
-                  }`}
-                />
+                <span className="navbar-link-indicator" />
               </button>
             );
           })}
@@ -92,12 +92,13 @@ export default function Navbar({
               type="button"
               onClick={onOpenCart}
               aria-label="Open Order Cart"
-              className="relative inline-flex items-center gap-2 rounded-full border border-[#426680] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#0F5278] transition-colors hover:border-[#0F5278] hover:bg-[#F5F6F7]"
+              className="navbar-cart relative inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-all"
             >
               <ShoppingBag className="h-4 w-4" />
               <span>Order</span>
+
               {cartCount > 0 && (
-                <span className="tabular-prices inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#0F5278] px-1.5 text-[11px] font-bold text-[#FFFFFF]">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[#214371] px-1.5 text-[11px] font-bold text-white">
                   {cartCount}
                 </span>
               )}
@@ -107,7 +108,7 @@ export default function Navbar({
           <button
             type="button"
             onClick={() => handleSelect("booking")}
-            className="inline-flex items-center gap-2 rounded-full bg-[#0F5278] px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-all duration-200 hover:bg-[#426680]"
+            className="navbar-reserve inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold shadow-sm transition-all duration-200"
           >
             <CalendarDays className="h-4 w-4" />
             Reserve a Table
@@ -121,11 +122,12 @@ export default function Navbar({
               type="button"
               onClick={onOpenCart}
               aria-label="Open Order Cart"
-              className="relative inline-flex items-center justify-center rounded-lg border border-[#D0D5DA] bg-[#FFFFFF] p-2 text-[#0F5278] transition-colors hover:border-[#426680]"
+              className="navbar-mobile-button relative inline-flex items-center justify-center rounded-lg p-2"
             >
               <ShoppingBag className="h-5 w-5" />
+
               {cartCount > 0 && (
-                <span className="tabular-prices absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#0F5278] px-1 text-[10px] font-bold text-[#FFFFFF]">
+                <span className="absolute -top-1.5 -right-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#214371] px-1 text-[10px] font-bold text-white">
                   {cartCount}
                 </span>
               )}
@@ -137,48 +139,57 @@ export default function Navbar({
             onClick={() => setMobileOpen((prev) => !prev)}
             aria-expanded={mobileOpen}
             aria-label="Toggle navigation menu"
-            className="inline-flex items-center justify-center rounded-lg border border-[#D0D5DA] bg-[#FFFFFF] p-2 text-[#2B1608] transition-colors hover:border-[#426680] hover:text-[#0F5278]"
+            className="navbar-mobile-button inline-flex items-center justify-center rounded-lg p-2"
           >
-            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            {mobileOpen ? (
+              <X className="h-5 w-5" />
+            ) : (
+              <Menu className="h-5 w-5" />
+            )}
           </button>
         </div>
       </div>
 
-      {/* Smooth Mobile Drawer */}
+      {/* Mobile Drawer */}
       <div
-        className={`overflow-hidden border-t border-[#D0D5DA] bg-[#FFFFFF] transition-all duration-300 ease-out md:hidden ${
-          mobileOpen ? "max-h-96 opacity-100" : "max-h-0 border-t-0 opacity-0"
+        className={`navbar-mobile-drawer overflow-hidden transition-all duration-300 ease-out md:hidden ${
+          mobileOpen
+            ? "max-h-96 opacity-100"
+            : "max-h-0 border-t-0 opacity-0"
         }`}
       >
         <div className="px-4 pt-3 pb-5">
-          <nav aria-label="Mobile Navigation" className="flex flex-col space-y-1">
+          <nav
+            aria-label="Mobile Navigation"
+            className="flex flex-col space-y-1"
+          >
             {NAV_ITEMS.map((item) => {
               const isActive = activePage === item.id;
+
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleSelect(item.id)}
-                  className={`flex items-center justify-between rounded-lg px-3.5 py-2.5 text-left text-sm font-medium transition-colors ${
-                    isActive
-                      ? "bg-[#A8CBE0]/35 font-semibold text-[#0F5278]"
-                      : "text-[#2B1608] hover:bg-[#F5F6F7] hover:text-[#426680]"
+                  className={`navbar-mobile-link flex items-center justify-between rounded-lg px-3.5 py-2.5 text-left text-sm font-semibold transition-colors ${
+                    isActive ? "active" : ""
                   }`}
                 >
                   <span>{item.label}</span>
+
                   {isActive && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#0F5278]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#214371]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          <div className="mt-4 border-t border-[#D0D5DA] pt-4">
+          <div className="mt-4 border-t border-[#4A2413]/20 pt-4">
             <button
               type="button"
               onClick={() => handleSelect("booking")}
-              className="flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5278] px-5 py-2.5 text-sm font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680]"
+              className="navbar-reserve flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold transition-colors"
             >
               <CalendarDays className="h-4 w-4" />
               Reserve a Table
