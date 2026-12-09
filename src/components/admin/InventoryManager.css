@@ -1,0 +1,295 @@
+
+/* =========================================
+   DOC'S COFFEE + KITCHEN
+   INVENTORY MANAGER
+   FULL BACKGROUND + COLORFUL DESIGN
+========================================= */
+
+.inventory-manager {
+  --coffee: #4A2413;
+  --dark-coffee: #2C130B;
+  --navy: #214371;
+  --royal: #184E77;
+  --slate: #597899;
+  --blue: #8AA8C7;
+  --cream: #F3F1EC;
+  --orange: #D98B55;
+  --coral: #C96F50;
+
+  width: 100%;
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 28px;
+
+  color: var(--dark-coffee);
+
+  background:
+    linear-gradient(
+      135deg,
+      rgba(44, 19, 11, 0.88),
+      rgba(74, 36, 19, 0.78)
+    ),
+    url("/coffeebean2.avif");
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-attachment: scroll;
+}
+
+/* =========================================
+   PAGE HEADER
+========================================= */
+
+.inventory-manager > div:first-child h2 {
+  color: #FFF3E4;
+  font-size: 29px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+}
+
+.inventory-manager > div:first-child p {
+  color: #E8D6C6;
+}
+
+/* =========================================
+   MAIN PANELS
+========================================= */
+
+.inventory-manager .inventory-panel {
+  background: linear-gradient(
+    135deg,
+    #F3F1EC,
+    #E8DED2
+  );
+
+  border: 1px solid rgba(217, 139, 85, 0.55);
+  border-radius: 18px;
+
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+}
+
+/* Summary cards */
+
+.inventory-manager .inventory-panel svg {
+  flex-shrink: 0;
+}
+
+.inventory-manager .inventory-panel p {
+  color: var(--coffee);
+}
+
+/* =========================================
+   INPUTS
+========================================= */
+
+.inventory-manager input,
+.inventory-manager select {
+  width: 100%;
+  box-sizing: border-box;
+
+  background: #FFF9F0;
+  color: var(--dark-coffee);
+
+  border: 1px solid #C9B6A2;
+  border-radius: 10px;
+
+  transition: all 0.2s ease;
+}
+
+.inventory-manager input:focus,
+.inventory-manager select:focus {
+  outline: none;
+  border-color: var(--orange);
+  box-shadow: 0 0 0 3px rgba(217, 139, 85, 0.22);
+}
+
+.inventory-manager label {
+  color: var(--coffee);
+  font-weight: 700;
+}
+
+/* =========================================
+   ADD INGREDIENT FORM
+========================================= */
+
+.inventory-manager form.inventory-panel {
+  border-left: 6px solid var(--orange);
+}
+
+.inventory-manager form.inventory-panel h3 {
+  color: var(--navy);
+}
+
+/* =========================================
+   SEARCH AND FILTER
+========================================= */
+
+.inventory-manager input::placeholder {
+  color: #9A897A;
+}
+
+.inventory-manager button {
+  cursor: pointer;
+  transition:
+    transform 0.2s ease,
+    filter 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.inventory-manager button:hover {
+  filter: brightness(1.07);
+}
+
+.inventory-manager button:active {
+  transform: scale(0.98);
+}
+
+/* =========================================
+   INVENTORY TABLE
+========================================= */
+
+.inventory-manager .inventory-panel:has(table) {
+  background: #E8DED2;
+  border: 2px solid var(--slate);
+  border-radius: 18px;
+}
+
+.inventory-manager table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 650px;
+}
+
+/* Table heading */
+
+.inventory-manager thead {
+  background: linear-gradient(
+    120deg,
+    #214371,
+    #184E77
+  );
+  color: #FFFFFF;
+}
+
+.inventory-manager th {
+  padding: 17px 16px;
+  text-align: left;
+
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+
+  border-bottom: 4px solid var(--orange);
+  color: #FFFFFF;
+}
+
+/* Table rows */
+
+.inventory-manager tbody tr {
+  background: #F3F1EC;
+  transition: background 0.2s ease;
+}
+
+.inventory-manager tbody tr:nth-child(even) {
+  background: #E8DED2;
+}
+
+.inventory-manager tbody tr:hover {
+  background: #DCE7F0;
+}
+
+.inventory-manager td {
+  padding: 15px 16px;
+  border-bottom: 1px solid #D0C2B5;
+  color: var(--dark-coffee);
+}
+
+.inventory-manager td p.font-semibold {
+  color: var(--coffee);
+  font-weight: 800;
+}
+
+/* =========================================
+   STOCK STATUS
+========================================= */
+
+.inventory-manager .low-stock {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  padding: 6px 11px;
+  border-radius: 30px;
+
+  background: var(--coral);
+  color: #FFFFFF;
+
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.inventory-manager .bg-green-100 {
+  background: #D6E7D9 !important;
+  color: #28613B !important;
+}
+
+/* =========================================
+   MODALS
+========================================= */
+
+.inventory-manager .inventory-modal {
+  width: 100%;
+  background: linear-gradient(
+    145deg,
+    #F3F1EC,
+    #E8DED2
+  );
+
+  border: 2px solid var(--orange);
+  border-radius: 22px;
+
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.45);
+}
+
+.inventory-manager .inventory-modal h3 {
+  color: var(--navy);
+}
+
+/* =========================================
+   EMPTY STATE
+========================================= */
+
+.inventory-manager tbody td[colspan] {
+  background: #E8DED2;
+  color: var(--coffee);
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 768px) {
+  .inventory-manager {
+    padding: 16px;
+    min-height: 100vh;
+  }
+
+  .inventory-manager > div:first-child h2 {
+    font-size: 23px;
+  }
+
+  .inventory-manager th,
+  .inventory-manager td {
+    padding: 11px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .inventory-manager {
+    padding: 12px;
+  }
+}

@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from "react";
 import {
   ClipboardList,
@@ -17,42 +18,43 @@ import {
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useToast } from "../../context/ToastContext";
+import "./OrdersReservationsManager.css";
 
 const ORDER_STATUS_META = {
   pending: {
     label: "Pending",
-    badgeClass: "bg-[#A8CBE0]/85 text-[#2B1608]",
+    className: "status-pending",
   },
   preparing: {
     label: "Preparing",
-    badgeClass: "bg-[#0F5278] text-[#FFFFFF]",
+    className: "status-preparing",
   },
   completed: {
     label: "Completed",
-    badgeClass: "border border-[#D0D5DA] bg-[#F5F6F7] text-[#426680]",
+    className: "status-completed",
   },
   cancelled: {
     label: "Cancelled",
-    badgeClass: "border border-[#7A5036]/40 bg-[#E2E4E6] text-[#7A5036]",
+    className: "status-cancelled",
   },
 };
 
 const RESERVATION_STATUS_META = {
   pending: {
     label: "Pending",
-    badgeClass: "bg-[#A8CBE0]/85 text-[#2B1608]",
+    className: "status-pending",
   },
   confirmed: {
     label: "Confirmed",
-    badgeClass: "bg-[#0F5278] text-[#FFFFFF]",
+    className: "status-confirmed",
   },
   completed: {
     label: "Completed",
-    badgeClass: "border border-[#D0D5DA] bg-[#F5F6F7] text-[#426680]",
+    className: "status-completed",
   },
   cancelled: {
     label: "Cancelled",
-    badgeClass: "border border-[#7A5036]/40 bg-[#E2E4E6] text-[#7A5036]",
+    className: "status-cancelled",
   },
 };
 
@@ -62,15 +64,17 @@ export default function OrdersReservationsManager({
   onRefresh,
 }) {
   const { showToast } = useToast();
-  const [section, setSection] = useState("orders"); // 'orders' | 'reservations'
-  const [orderFilter, setOrderFilter] = useState("active"); // 'active' | 'pending' | 'preparing' | 'completed' | 'cancelled' | 'all'
-  const [resFilter, setResFilter] = useState("all"); // 'all' | 'pending' | 'confirmed' | 'completed' | 'cancelled'
+
+  const [section, setSection] = useState("orders");
+  const [orderFilter, setOrderFilter] = useState("active");
+  const [resFilter, setResFilter] = useState("all");
   const [busyId, setBusyId] = useState(null);
 
   const activeOrderCount = useMemo(
     () =>
-      orders.filter((o) => o.status === "pending" || o.status === "preparing")
-        .length,
+      orders.filter(
+        (o) => o.status === "pending" || o.status === "preparing"
+      ).length,
     [orders]
   );
 
@@ -84,7 +88,9 @@ export default function OrdersReservationsManager({
       if (orderFilter === "active") {
         return order.status === "pending" || order.status === "preparing";
       }
+
       if (orderFilter === "all") return true;
+
       return order.status === orderFilter;
     });
   }, [orders, orderFilter]);
@@ -96,10 +102,11 @@ export default function OrdersReservationsManager({
     });
   }, [reservations, resFilter]);
 
-  // Update Order Status
   const handleUpdateOrderStatus = async (order, nextStatus) => {
     if (!supabase || busyId) return;
+
     setBusyId(order.id);
+
     try {
       const { error } = await supabase
         .from("orders")
@@ -110,7 +117,9 @@ export default function OrdersReservationsManager({
 
       showToast({
         title: `Order #${order.order_number} Updated`,
-        message: `Status changed to ${ORDER_STATUS_META[nextStatus]?.label || nextStatus}.`,
+        message: `Status changed to ${
+          ORDER_STATUS_META[nextStatus]?.label || nextStatus
+        }.`,
         type: "success",
         duration: 2800,
       });
@@ -127,10 +136,11 @@ export default function OrdersReservationsManager({
     }
   };
 
-  // Delete Order Record
   const handleDeleteOrder = async (order) => {
     if (!supabase || busyId) return;
+
     setBusyId(order.id);
+
     try {
       const { error } = await supabase
         .from("orders")
@@ -158,10 +168,11 @@ export default function OrdersReservationsManager({
     }
   };
 
-  // Update Reservation Status
   const handleUpdateReservationStatus = async (res, nextStatus) => {
     if (!supabase || busyId) return;
+
     setBusyId(res.id);
+
     try {
       const { error } = await supabase
         .from("reservations")
@@ -191,10 +202,11 @@ export default function OrdersReservationsManager({
     }
   };
 
-  // Delete Reservation
   const handleDeleteReservation = async (res) => {
     if (!supabase || busyId) return;
+
     setBusyId(res.id);
+
     try {
       const { error } = await supabase
         .from("reservations")
@@ -224,7 +236,9 @@ export default function OrdersReservationsManager({
 
   const formatTimestamp = (isoString) => {
     if (!isoString) return "";
+
     const d = new Date(isoString);
+
     return d.toLocaleString([], {
       month: "short",
       day: "numeric",
@@ -234,23 +248,24 @@ export default function OrdersReservationsManager({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Top Sub-Section Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-4 shadow-2xs sm:p-5">
+    <div className="orders-reservations-manager space-y-6">
+
+      {/* SECTION SWITCHER */}
+      <div className="orders-section-switcher flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center gap-2.5">
+
           <button
             type="button"
             onClick={() => setSection("orders")}
-            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
-              section === "orders"
-                ? "bg-[#0F5278] text-[#FFFFFF]"
-                : "border border-[#D0D5DA] bg-[#F5F6F7] text-[#2B1608] hover:border-[#426680]"
+            className={`admin-section-tab inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition-all sm:text-sm ${
+              section === "orders" ? "active" : ""
             }`}
           >
             <ClipboardList className="h-4 w-4" />
             <span>Live Barista Orders</span>
+
             {activeOrderCount > 0 && (
-              <span className="tabular-prices rounded-full bg-[#A8CBE0] px-2 py-0.5 text-[11px] font-bold text-[#2B1608]">
+              <span className="tabular-prices rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold text-[#2B1608]">
                 {activeOrderCount}
               </span>
             )}
@@ -259,36 +274,33 @@ export default function OrdersReservationsManager({
           <button
             type="button"
             onClick={() => setSection("reservations")}
-            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition-colors sm:text-sm ${
-              section === "reservations"
-                ? "bg-[#0F5278] text-[#FFFFFF]"
-                : "border border-[#D0D5DA] bg-[#F5F6F7] text-[#2B1608] hover:border-[#426680]"
+            className={`admin-section-tab inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition-all sm:text-sm ${
+              section === "reservations" ? "active" : ""
             }`}
           >
             <CalendarDays className="h-4 w-4" />
             <span>Table Reservations</span>
+
             {pendingResCount > 0 && (
-              <span className="tabular-prices rounded-full bg-[#A8CBE0] px-2 py-0.5 text-[11px] font-bold text-[#2B1608]">
+              <span className="tabular-prices rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold text-[#2B1608]">
                 {pendingResCount}
               </span>
             )}
           </button>
         </div>
 
-        <p className="text-xs text-[#7A5036]">
+        <p className="text-xs font-medium text-[#7A5036]">
           {section === "orders"
             ? `${orders.length} total recorded tickets`
             : `${reservations.length} total table requests`}
         </p>
       </div>
 
-      {/* =====================================================================
-          SUB-VIEW A: LIVE BARISTA ORDERS QUEUE
-      ====================================================================== */}
+      {/* LIVE BARISTA ORDERS */}
       {section === "orders" && (
         <div className="space-y-5">
-          {/* Status Filter Bar */}
-          <div className="flex flex-wrap items-center gap-2">
+
+          <div className="orders-filter-panel flex flex-wrap items-center gap-2 rounded-2xl p-3">
             {[
               { id: "active", label: `Active Queue (${activeOrderCount})` },
               { id: "pending", label: "Pending" },
@@ -301,10 +313,8 @@ export default function OrdersReservationsManager({
                 key={pill.id}
                 type="button"
                 onClick={() => setOrderFilter(pill.id)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                  orderFilter === pill.id
-                    ? "bg-[#0F5278] text-[#FFFFFF]"
-                    : "border border-[#D0D5DA] bg-[#FFFFFF] text-[#2B1608] hover:border-[#426680]"
+                className={`admin-filter-pill ${
+                  orderFilter === pill.id ? "active" : ""
                 }`}
               >
                 {pill.label}
@@ -313,36 +323,44 @@ export default function OrdersReservationsManager({
           </div>
 
           {filteredOrders.length === 0 ? (
-            <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-12 text-center">
+            <div className="orders-empty-state rounded-2xl p-12 text-center">
+              <ClipboardList className="mx-auto mb-4 h-10 w-10 text-[#597899]" />
+
               <p className="font-editorial text-2xl font-semibold text-[#2B1608]">
                 No orders in this view
               </p>
+
               <p className="mt-1.5 text-sm text-[#7A5036]">
-                Customer orders placed from the public Menu Cart appear here immediately with inventory already deducted.
+                Customer orders placed from the public Menu Cart appear here
+                immediately with inventory already deducted.
               </p>
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
               {filteredOrders.map((order) => {
                 const statusMeta =
-                  ORDER_STATUS_META[order.status] || ORDER_STATUS_META.pending;
+                  ORDER_STATUS_META[order.status] ||
+                  ORDER_STATUS_META.pending;
+
                 const lineItems = order.order_items || [];
                 const isBusy = busyId === order.id;
 
                 return (
                   <article
                     key={order.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs"
+                    className="order-ticket-card flex flex-col justify-between rounded-2xl p-6 shadow-sm"
                   >
                     <div>
-                      {/* Ticket Header */}
-                      <div className="flex items-start justify-between gap-3 border-b border-[#D0D5DA] pb-4">
+
+                      {/* TICKET HEADER */}
+                      <div className="flex items-start justify-between gap-3 border-b border-[#D0D5DA]/70 pb-4">
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-editorial tabular-prices text-2xl font-bold text-[#0F5278]">
                               #{order.order_number}
                             </span>
-                            <span className="inline-flex items-center gap-1 rounded-full border border-[#D0D5DA] bg-[#F5F6F7] px-2.5 py-0.5 text-[11px] font-semibold text-[#2B1608]">
+
+                            <span className="inline-flex items-center gap-1 rounded-full border border-[#D0D5DA] bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#2B1608]">
                               {order.order_type === "Takeout" ? (
                                 <ShoppingBag className="h-3 w-3 text-[#0F5278]" />
                               ) : (
@@ -351,28 +369,28 @@ export default function OrdersReservationsManager({
                               {order.order_type}
                             </span>
                           </div>
+
                           <h3 className="mt-1 text-base font-bold text-[#2B1608]">
                             {order.customer_name}
                           </h3>
+
                           <p className="mt-0.5 flex items-center gap-1 text-xs text-[#7A5036]">
                             <Clock className="h-3 w-3" />
                             {formatTimestamp(order.created_at)}
                           </p>
                         </div>
 
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${statusMeta.badgeClass}`}
-                        >
+                        <span className={`status-badge ${statusMeta.className}`}>
                           {statusMeta.label}
                         </span>
                       </div>
 
-                      {/* Order Line Items */}
-                      <ul className="mt-4 divide-y divide-[#D0D5DA] rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5">
+                      {/* ORDER ITEMS */}
+                      <ul className="order-items-list mt-4 divide-y divide-[#D0D5DA]/70 rounded-xl px-3.5">
                         {lineItems.map((line) => (
                           <li
                             key={line.id}
-                            className="flex items-center justify-between py-2.5 text-xs"
+                            className="flex items-center justify-between gap-3 py-2.5 text-xs"
                           >
                             <span className="font-semibold text-[#2B1608]">
                               <span className="tabular-prices mr-1.5 text-[#0F5278]">
@@ -380,37 +398,43 @@ export default function OrdersReservationsManager({
                               </span>
                               {line.item_name}
                             </span>
+
                             <span className="tabular-prices font-semibold text-[#7A5036]">
                               $
                               {(
-                                Number(line.unit_price) * Number(line.quantity)
+                                Number(line.unit_price) *
+                                Number(line.quantity)
                               ).toFixed(2)}
                             </span>
                           </li>
                         ))}
                       </ul>
 
-                      {/* Preparation Notes */}
+                      {/* PREPARATION NOTES */}
                       {order.notes && (
-                        <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] p-3 text-xs">
+                        <div className="order-note mt-3 flex items-start gap-2 rounded-xl p-3 text-xs">
                           <FileText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
-                          <span className="text-[#2B1608]">{order.notes}</span>
+                          <span className="text-[#2B1608]">
+                            {order.notes}
+                          </span>
                         </div>
                       )}
                     </div>
 
-                    {/* Footer: Total & Fulfillment Controls */}
-                    <div className="mt-5 border-t border-[#D0D5DA] pt-4">
+                    {/* ORDER FOOTER */}
+                    <div className="mt-5 border-t border-[#D0D5DA]/70 pt-4">
                       <div className="mb-3 flex items-center justify-between">
                         <span className="text-xs font-semibold text-[#7A5036]">
                           Ticket Total
                         </span>
+
                         <span className="font-editorial tabular-prices text-xl font-bold text-[#2B1608]">
                           ${Number(order.total_amount).toFixed(2)}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
+
                         {order.status === "pending" && (
                           <button
                             type="button"
@@ -418,7 +442,7 @@ export default function OrdersReservationsManager({
                             onClick={() =>
                               handleUpdateOrderStatus(order, "preparing")
                             }
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F5278] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] disabled:opacity-50"
+                            className="admin-primary-action inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
                           >
                             <ChefHat className="h-3.5 w-3.5" />
                             Start Preparing
@@ -432,7 +456,7 @@ export default function OrdersReservationsManager({
                             onClick={() =>
                               handleUpdateOrderStatus(order, "completed")
                             }
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F5278] px-3.5 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] disabled:opacity-50"
+                            className="admin-complete-action inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
                           >
                             <CheckCircle2 className="h-3.5 w-3.5" />
                             Mark Completed
@@ -447,7 +471,7 @@ export default function OrdersReservationsManager({
                             onClick={() =>
                               handleUpdateOrderStatus(order, "cancelled")
                             }
-                            className="inline-flex items-center justify-center gap-1 rounded-full border border-[#7A5036]/45 bg-[#FFFFFF] px-3 py-2 text-xs font-semibold text-[#7A5036] transition-colors hover:bg-[#F5F6F7] disabled:opacity-50"
+                            className="admin-cancel-action inline-flex items-center justify-center gap-1 rounded-full px-3 py-2 text-xs font-semibold disabled:opacity-50"
                           >
                             <XCircle className="h-3.5 w-3.5" />
                             Cancel
@@ -463,7 +487,7 @@ export default function OrdersReservationsManager({
                               onClick={() =>
                                 handleUpdateOrderStatus(order, "pending")
                               }
-                              className="rounded-full border border-[#426680] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#0F5278] hover:bg-[#F5F6F7]"
+                              className="admin-reopen-action rounded-full px-3.5 py-1.5 text-xs font-semibold disabled:opacity-50"
                             >
                               Reopen Ticket
                             </button>
@@ -473,7 +497,7 @@ export default function OrdersReservationsManager({
                               disabled={isBusy}
                               onClick={() => handleDeleteOrder(order)}
                               aria-label={`Delete order #${order.order_number}`}
-                              className="rounded-lg border border-[#D0D5DA] bg-[#FFFFFF] p-1.5 text-[#7A5036] hover:border-[#7A5036] hover:text-[#2B1608]"
+                              className="admin-delete-action rounded-lg p-1.5"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -489,13 +513,11 @@ export default function OrdersReservationsManager({
         </div>
       )}
 
-      {/* =====================================================================
-          SUB-VIEW B: TABLE RESERVATIONS MANAGER
-      ====================================================================== */}
+      {/* TABLE RESERVATIONS */}
       {section === "reservations" && (
         <div className="space-y-5">
-          {/* Status Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2">
+
+          <div className="reservations-filter-panel flex flex-wrap items-center gap-2 rounded-2xl p-3">
             {[
               { id: "all", label: `All (${reservations.length})` },
               { id: "pending", label: `Pending (${pendingResCount})` },
@@ -507,10 +529,8 @@ export default function OrdersReservationsManager({
                 key={pill.id}
                 type="button"
                 onClick={() => setResFilter(pill.id)}
-                className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                  resFilter === pill.id
-                    ? "bg-[#0F5278] text-[#FFFFFF]"
-                    : "border border-[#D0D5DA] bg-[#FFFFFF] text-[#2B1608] hover:border-[#426680]"
+                className={`admin-filter-pill ${
+                  resFilter === pill.id ? "active reservation-active" : ""
                 }`}
               >
                 {pill.label}
@@ -519,12 +539,16 @@ export default function OrdersReservationsManager({
           </div>
 
           {filteredReservations.length === 0 ? (
-            <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-12 text-center">
+            <div className="reservations-empty-state rounded-2xl p-12 text-center">
+              <CalendarDays className="mx-auto mb-4 h-10 w-10 text-[#A36A42]" />
+
               <p className="font-editorial text-2xl font-semibold text-[#2B1608]">
                 No table reservations found
               </p>
+
               <p className="mt-1.5 text-sm text-[#7A5036]">
-                Guest table bookings submitted on the Reservations page will appear here for confirmation.
+                Guest table bookings submitted on the Reservations page will
+                appear here for confirmation.
               </p>
             </div>
           ) : (
@@ -533,37 +557,40 @@ export default function OrdersReservationsManager({
                 const statusMeta =
                   RESERVATION_STATUS_META[res.status] ||
                   RESERVATION_STATUS_META.pending;
+
                 const isBusy = busyId === res.id;
 
                 return (
                   <article
                     key={res.id}
-                    className="flex flex-col justify-between gap-4 rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs lg:flex-row lg:items-center"
+                    className="reservation-card flex flex-col justify-between gap-4 rounded-2xl p-6 shadow-sm lg:flex-row lg:items-center"
                   >
                     <div className="space-y-2">
+
                       <div className="flex flex-wrap items-center gap-2.5">
                         <h3 className="font-editorial text-2xl font-semibold text-[#2B1608]">
                           {res.full_name}
                         </h3>
-                        <span
-                          className={`rounded-full px-3 py-0.5 text-xs font-semibold ${statusMeta.badgeClass}`}
-                        >
+
+                        <span className={`status-badge ${statusMeta.className}`}>
                           {statusMeta.label}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-[#2B1608]">
                         <span className="tabular-prices inline-flex items-center gap-1.5 font-semibold">
-                          <CalendarDays className="h-3.5 w-3.5 text-[#0F5278]" />
+                          <CalendarDays className="h-3.5 w-3.5 text-[#A36A42]" />
                           {res.date} at {res.time_slot}
                         </span>
+
                         <span className="tabular-prices inline-flex items-center gap-1.5">
-                          <Users className="h-3.5 w-3.5 text-[#426680]" />
+                          <Users className="h-3.5 w-3.5 text-[#A36A42]" />
                           {res.party_size}{" "}
                           {Number(res.party_size) === 1 ? "Guest" : "Guests"}
                         </span>
+
                         <span className="inline-flex items-center gap-1.5 text-[#7A5036]">
-                          <MapPin className="h-3.5 w-3.5 text-[#426680]" />
+                          <MapPin className="h-3.5 w-3.5 text-[#A36A42]" />
                           {res.seating_preference}
                         </span>
                       </div>
@@ -573,6 +600,7 @@ export default function OrdersReservationsManager({
                           <Mail className="h-3.5 w-3.5" />
                           {res.email}
                         </span>
+
                         <span className="tabular-prices inline-flex items-center gap-1.5">
                           <Phone className="h-3.5 w-3.5" />
                           {res.phone}
@@ -580,14 +608,15 @@ export default function OrdersReservationsManager({
                       </div>
 
                       {res.notes && (
-                        <p className="rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-2 text-xs text-[#2B1608]">
+                        <p className="reservation-note rounded-xl px-3 py-2 text-xs text-[#2B1608]">
                           <strong>Guest Note:</strong> {res.notes}
                         </p>
                       )}
                     </div>
 
-                    {/* Host Action Controls */}
+                    {/* RESERVATION ACTIONS */}
                     <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
+
                       {res.status !== "confirmed" && (
                         <button
                           type="button"
@@ -595,7 +624,7 @@ export default function OrdersReservationsManager({
                           onClick={() =>
                             handleUpdateReservationStatus(res, "confirmed")
                           }
-                          className="inline-flex items-center gap-1.5 rounded-full bg-[#0F5278] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] disabled:opacity-50"
+                          className="admin-confirm-action inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-50"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Confirm
@@ -609,7 +638,7 @@ export default function OrdersReservationsManager({
                           onClick={() =>
                             handleUpdateReservationStatus(res, "completed")
                           }
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#426680] bg-[#F5F6F7] px-4 py-2 text-xs font-semibold text-[#0F5278] transition-colors hover:bg-[#0F5278] hover:text-[#FFFFFF] disabled:opacity-50"
+                          className="admin-complete-action inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-50"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Seated / Complete
@@ -623,7 +652,7 @@ export default function OrdersReservationsManager({
                           onClick={() =>
                             handleUpdateReservationStatus(res, "cancelled")
                           }
-                          className="inline-flex items-center gap-1.5 rounded-full border border-[#7A5036]/45 bg-[#FFFFFF] px-3.5 py-2 text-xs font-semibold text-[#7A5036] transition-colors hover:bg-[#F5F6F7] disabled:opacity-50"
+                          className="admin-cancel-action inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold disabled:opacity-50"
                         >
                           <XCircle className="h-3.5 w-3.5" />
                           Cancel
@@ -635,7 +664,7 @@ export default function OrdersReservationsManager({
                         disabled={isBusy}
                         onClick={() => handleDeleteReservation(res)}
                         aria-label={`Delete reservation for ${res.full_name}`}
-                        className="rounded-lg border border-[#D0D5DA] bg-[#FFFFFF] p-2 text-[#7A5036] transition-colors hover:border-[#7A5036] hover:text-[#2B1608] disabled:opacity-50"
+                        className="admin-delete-action rounded-lg p-2 disabled:opacity-50"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
