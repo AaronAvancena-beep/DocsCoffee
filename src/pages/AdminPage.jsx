@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import {
   LayoutDashboard,
@@ -23,6 +22,7 @@ import ProductsServicesManager from "../components/admin/ProductsServicesManager
 import { TableRowsSkeleton } from "../components/Skeletons";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { useToast } from "../context/ToastContext";
+import { getSafeErrorMessage } from "../utils/security";
 
 import "./AdminPage.css";
 
@@ -44,6 +44,7 @@ export default function AdminPage({ onNavigate }) {
   const [loadingData, setLoadingData] = useState(true);
   const [inventoryItems, setInventoryItems] = useState([]);
   const [menuItems, setMenuItems] = useState([]);
+  const [menuCategories, setMenuCategories] = useState([]);
   const [orders, setOrders] = useState([]);
   const [reservations, setReservations] = useState([]);
   const [products, setProducts] = useState([]);
@@ -87,7 +88,7 @@ export default function AdminPage({ onNavigate }) {
     setLoadingData(true);
 
     try {
-      const [invRes, menuRes, ordersRes, resRes, prodRes, servRes] =
+      const [invRes, menuRes, catRes, ordersRes, resRes, prodRes, servRes] =
         await Promise.all([
           supabase
             .from("inventory_items")
@@ -112,6 +113,12 @@ export default function AdminPage({ onNavigate }) {
               )
             `)
             .order("created_at", { ascending: true }),
+
+          supabase
+            .from("menu_categories")
+            .select("*")
+            .order("sort_order", { ascending: true })
+            .order("name", { ascending: true }),
 
           supabase
             .from("orders")
@@ -146,6 +153,7 @@ export default function AdminPage({ onNavigate }) {
 
       if (invRes.error) throw invRes.error;
       if (menuRes.error) throw menuRes.error;
+      if (catRes.error) throw catRes.error;
       if (ordersRes.error) throw ordersRes.error;
       if (resRes.error) throw resRes.error;
       if (prodRes.error) throw prodRes.error;
@@ -153,20 +161,20 @@ export default function AdminPage({ onNavigate }) {
 
       setInventoryItems(invRes.data || []);
       setMenuItems(menuRes.data || []);
+      setMenuCategories(catRes.data || []);
       setOrders(ordersRes.data || []);
       setReservations(resRes.data || []);
       setProducts(prodRes.data || []);
       setServices(servRes.data || []);
-
     } catch (err) {
-      console.error("[Doc's Coffee] Admin fetch error:", err);
-
       showToast({
         title: "Failed to Load Dashboard Data",
-        message: err.message,
+        message: getSafeErrorMessage(
+          err,
+          "Unable to load live café records. Please refresh and try again."
+        ),
         type: "error",
       });
-
     } finally {
       setLoadingData(false);
     }
@@ -242,11 +250,9 @@ export default function AdminPage({ onNavigate }) {
 
   return (
     <div className="admin-page-shell">
-
       {/* HEADER */}
       <header className="admin-topbar">
         <div className="admin-topbar-inner">
-
           <div className="admin-brand-section">
             <BrandMark size={46} />
 
@@ -268,7 +274,6 @@ export default function AdminPage({ onNavigate }) {
           </div>
 
           <div className="admin-header-actions">
-
             <button
               type="button"
               onClick={fetchDashboardData}
@@ -296,14 +301,12 @@ export default function AdminPage({ onNavigate }) {
               <LogOut size={15} />
               Sign Out
             </button>
-
           </div>
         </div>
 
         {/* NAVIGATION */}
         <nav className="admin-navigation">
           <div className="admin-navigation-inner">
-
             {ADMIN_TABS.map((tab) => {
               const IconComponent = tab.icon;
               const isActive = activeTab === tab.id;
@@ -336,14 +339,12 @@ export default function AdminPage({ onNavigate }) {
                 </button>
               );
             })}
-
           </div>
         </nav>
       </header>
 
       {/* MAIN WORKSPACE */}
       <main className="admin-workspace">
-
         {loadingData ? (
           <div className="admin-loading-content">
             <TableRowsSkeleton rows={5} />
@@ -369,6 +370,7 @@ export default function AdminPage({ onNavigate }) {
             {activeTab === "menu" && (
               <MenuRecipeManager
                 menuItems={menuItems}
+                menuCategories={menuCategories}
                 inventoryItems={inventoryItems}
                 onRefresh={fetchDashboardData}
               />
@@ -391,7 +393,6 @@ export default function AdminPage({ onNavigate }) {
             )}
           </>
         )}
-
       </main>
     </div>
   );

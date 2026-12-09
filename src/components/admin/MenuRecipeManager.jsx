@@ -12,15 +12,24 @@ import {
   AlertTriangle,
   CheckCircle2,
   Tag,
+  Tags,
+  FolderPlus,
+  AlertCircle,
+  ShieldAlert,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useToast } from "../../context/ToastContext";
+import { sanitizeText, getSafeErrorMessage } from "../../utils/security";
 
-const DEFAULT_CATEGORIES = [
-  "Signature Espresso",
-  "Hand-Poured Single Origins",
-  "Cold Brews & Botanicals",
-  "Artisanal Pastries & Brunch",
+const FALLBACK_CATEGORIES = [
+  "Espresso",
+  "Matcha Series",
+  "Frappuccino",
+  "Non Coffee Frappe",
+  "Add Ons",
+  "Appetizers",
+  "Main Course",
+  "Refreshers",
 ];
 
 const PRESET_TAGS = [
@@ -32,9 +41,22 @@ const PRESET_TAGS = [
   "House Baked",
 ];
 
+const PRESET_ALLERGENS = [
+  "Dairy",
+  "Gluten",
+  "Tree Nuts",
+  "Peanuts",
+  "Soy",
+  "Eggs",
+  "Fish",
+  "Shellfish",
+  "Sesame",
+];
+
 export default function MenuRecipeManager({
-  menuItems,
-  inventoryItems,
+  menuItems = [],
+  menuCategories = [],
+  inventoryItems = [],
   onRefresh,
 }) {
   const { showToast } = useToast();
@@ -44,53 +66,217 @@ export default function MenuRecipeManager({
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [busyId, setBusyId] = useState(null);
 
-  // Add / Edit Modal State
+  // Category Manager Modal State
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [deletingCategoryKey, setDeletingCategoryKey] = useState(null);
+
+  // Add / Edit Menu Item Modal State
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [saving, setSaving] = useState(false);
 
   // Form Fields
   const [name, setName] = useState("");
-  const [category, setCategory] = useState(DEFAULT_CATEGORIES[0]);
+  const [category, setCategory] = useState(FALLBACK_CATEGORIES[0]);
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState([]);
   const [customTag, setCustomTag] = useState("");
+  const [allergens, setAllergens] = useState([]);
+  const [customAllergen, setCustomAllergen] = useState("");
   const [isAvailable, setIsAvailable] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
 
   // Recipe Builder Rows: [{ inventory_item_id, quantity_required }]
   const [recipeRows, setRecipeRows] = useState([]);
 
-  const availableCategories = useMemo(() => {
-    const set = new Set(DEFAULT_CATEGORIES);
-    menuItems.forEach((item) => {
-      if (item.category) set.add(item.category);
+  // Combine DB menu_categories with any category strings currently assigned to menuItems
+  const categoryList = useMemo(() => {
+    const map = new Map();
+
+    menuCategories.forEach((cat) => {
+      const clean = (cat.name || "").trim();
+      if (clean) {
+        map.set(clean.toLowerCase(), { id: cat.id, name: clean });
+      }
     });
-    return Array.from(set);
+
+    menuItems.forEach((item) => {
+      const clean = (item.category || "").trim();
+      if (clean && !map.has(clean.toLowerCase())) {
+        map.set(clean.toLowerCase(), { id: null, name: clean });
+      }
+    });
+
+    if (map.size === 0) {
+      FALLBACK_CATEGORIES.forEach((fallback) => {
+        map.set(fallback.toLowerCase(), { id: null, name: fallback });
+      });
+    }
+
+    return Array.from(map.values());
+  }, [menuCategories, menuItems]);
+
+  const itemCountByCategory = useMemo(() => {
+    const counts = {};
+    menuItems.forEach((item) => {
+      const key = (item.category || "Uncategorized").trim();
+      counts[key] = (counts[key] || 0) + 1;
+    });
+    return counts;
   }, [menuItems]);
 
   const filteredMenu = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
     return menuItems.filter((item) => {
+      const itemAllergens = Array.isArray(item.allergens) ? item.allergens : [];
       const matchesSearch =
-        item.name.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
-        (item.description || "")
-          .toLowerCase()
-          .includes(searchTerm.trim().toLowerCase());
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        (item.description || "").toLowerCase().includes(q) ||
+        itemAllergens.some((a) => a.toLowerCase().includes(q));
       const matchesCategory =
         categoryFilter === "all" || item.category === categoryFilter;
       return matchesSearch && matchesCategory;
     });
   }, [menuItems, searchTerm, categoryFilter]);
 
+  // =========================================================================
+  // CATEGORY CREATE & DELETE HANDLERS
+  // =========================================================================
+  const handleAddCategory = async (e) => {
+    e.preventDefault();
+    if (!supabase || savingCategory) return;
+
+    const cleanName = sanitizeText(newCategoryName, { maxLength: 50 });
+    if (cleanName.length < 2) {
+      showToast({
+        title: "Invalid Category Name",
+        message: "Category name must be between 2 and 50 characters.",
+        type: "error",
+      });
+      return;
+    }
+
+    const alreadyExists = categoryList.some(
+      (c) => c.name.toLowerCase() === cleanName.toLowerCase()
+    );
+    if (alreadyExists) {
+      showToast({
+        title: "Category Already Exists",
+        message: `"${cleanName}" is already in your menu categories.`,
+        type: "info",
+      });
+      return;
+    }
+
+    setSavingCategory(true);
+    try {
+      const { error } = await supabase.from("menu_categories").insert([
+        {
+          name: cleanName,
+          sort_order: menuCategories.length + 1,
+        },
+      ]);
+
+      if (error) throw error;
+
+      setNewCategoryName("");
+      if (modalOpen) {
+        setCategory(cleanName);
+      }
+
+      showToast({
+        title: "Category Added",
+        message: `"${cleanName}" is now available for menu items.`,
+        type: "success",
+      });
+
+      await onRefresh();
+    } catch (err) {
+      showToast({
+        title: "Failed to Add Category",
+        message: getSafeErrorMessage(
+          err,
+          "Unable to add category. Ensure the menu_categories table exists in Supabase."
+        ),
+        type: "error",
+      });
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = async (catObj) => {
+    if (!supabase || deletingCategoryKey) return;
+    const key = catObj.id || catObj.name;
+    setDeletingCategoryKey(key);
+
+    try {
+      const assignedCount = itemCountByCategory[catObj.name] || 0;
+
+      if (assignedCount > 0) {
+        const { error: reassignErr } = await supabase
+          .from("menu_items")
+          .update({ category: "Uncategorized" })
+          .eq("category", catObj.name);
+
+        if (reassignErr) throw reassignErr;
+      }
+
+      if (catObj.id) {
+        const { error: delErr } = await supabase
+          .from("menu_categories")
+          .delete()
+          .eq("id", catObj.id);
+
+        if (delErr) throw delErr;
+      }
+
+      if (categoryFilter === catObj.name) {
+        setCategoryFilter("all");
+      }
+
+      if (category === catObj.name) {
+        setCategory("Uncategorized");
+      }
+
+      showToast({
+        title: "Category Deleted",
+        message:
+          assignedCount > 0
+            ? `Removed "${catObj.name}" and moved ${assignedCount} item(s) to Uncategorized.`
+            : `Removed "${catObj.name}" from menu categories.`,
+        type: "info",
+      });
+
+      await onRefresh();
+    } catch (err) {
+      showToast({
+        title: "Delete Failed",
+        message: getSafeErrorMessage(err, "Unable to delete menu category."),
+        type: "error",
+      });
+    } finally {
+      setDeletingCategoryKey(null);
+    }
+  };
+
+  // =========================================================================
+  // MENU ITEM & RECIPE MODAL HANDLERS
+  // =========================================================================
   const openCreateModal = () => {
     setEditingItem(null);
     setName("");
-    setCategory(DEFAULT_CATEGORIES[0]);
+    setCategory(categoryList[0]?.name || "Uncategorized");
     setPrice("");
     setDescription("");
     setTags([]);
     setCustomTag("");
+    setAllergens([]);
+    setCustomAllergen("");
     setIsAvailable(true);
     setIsFeatured(false);
     setRecipeRows([]);
@@ -100,11 +286,13 @@ export default function MenuRecipeManager({
   const openEditModal = (item) => {
     setEditingItem(item);
     setName(item.name);
-    setCategory(item.category || DEFAULT_CATEGORIES[0]);
+    setCategory(item.category || categoryList[0]?.name || "Uncategorized");
     setPrice(String(item.price));
     setDescription(item.description || "");
     setTags(Array.isArray(item.tags) ? [...item.tags] : []);
     setCustomTag("");
+    setAllergens(Array.isArray(item.allergens) ? [...item.allergens] : []);
+    setCustomAllergen("");
     setIsAvailable(Boolean(item.is_available));
     setIsFeatured(Boolean(item.is_featured));
 
@@ -125,12 +313,32 @@ export default function MenuRecipeManager({
   };
 
   const handleAddCustomTag = () => {
-    const clean = customTag.trim();
+    const clean = sanitizeText(customTag, { maxLength: 30 });
     if (!clean) return;
     if (!tags.includes(clean)) {
       setTags((prev) => [...prev, clean]);
     }
     setCustomTag("");
+  };
+
+  const toggleAllergen = (allergenLabel) => {
+    setAllergens((prev) =>
+      prev.includes(allergenLabel)
+        ? prev.filter((a) => a !== allergenLabel)
+        : [...prev, allergenLabel]
+    );
+  };
+
+  const handleAddCustomAllergen = () => {
+    const clean = sanitizeText(customAllergen, { maxLength: 30 });
+    if (!clean) return;
+    const exists = allergens.some(
+      (a) => a.toLowerCase() === clean.toLowerCase()
+    );
+    if (!exists) {
+      setAllergens((prev) => [...prev, clean]);
+    }
+    setCustomAllergen("");
   };
 
   // Recipe Builder Row Handlers
@@ -177,13 +385,16 @@ export default function MenuRecipeManager({
     e.preventDefault();
     if (!supabase || saving) return;
 
-    const cleanName = name.trim();
+    const cleanName = sanitizeText(name, { maxLength: 80 });
+    const cleanCategory =
+      sanitizeText(category, { maxLength: 50 }) || "Uncategorized";
+    const cleanDescription = sanitizeText(description, { maxLength: 300 });
     const numericPrice = Number(price);
 
-    if (!cleanName) {
+    if (cleanName.length < 2) {
       showToast({
         title: "Item Name Required",
-        message: "Enter the name of the drink or pastry.",
+        message: "Enter the name of the drink or pastry (at least 2 characters).",
         type: "error",
       });
       return;
@@ -192,7 +403,7 @@ export default function MenuRecipeManager({
     if (Number.isNaN(numericPrice) || numericPrice < 0) {
       showToast({
         title: "Invalid Price",
-        message: "Enter a valid non-negative price.",
+        message: "Enter a valid non-negative price in ₱.",
         type: "error",
       });
       return;
@@ -234,10 +445,11 @@ export default function MenuRecipeManager({
 
       const menuPayload = {
         name: cleanName,
-        category: category.trim() || DEFAULT_CATEGORIES[0],
+        category: cleanCategory,
         price: numericPrice,
-        description: description.trim(),
+        description: cleanDescription,
         tags,
+        allergens,
         is_available: isAvailable,
         is_featured: isFeatured,
       };
@@ -293,10 +505,9 @@ export default function MenuRecipeManager({
       setModalOpen(false);
       await onRefresh();
     } catch (err) {
-      console.error("[Doc’s Coffee] Save menu item failed:", err);
       showToast({
         title: "Save Failed",
-        message: err.message,
+        message: getSafeErrorMessage(err, "Unable to save menu item."),
         type: "error",
       });
     } finally {
@@ -326,7 +537,11 @@ export default function MenuRecipeManager({
 
       await onRefresh();
     } catch (err) {
-      showToast({ title: "Toggle Failed", message: err.message, type: "error" });
+      showToast({
+        title: "Toggle Failed",
+        message: getSafeErrorMessage(err, "Unable to update availability."),
+        type: "error",
+      });
     } finally {
       setBusyId(null);
     }
@@ -346,7 +561,11 @@ export default function MenuRecipeManager({
       if (error) throw error;
       await onRefresh();
     } catch (err) {
-      showToast({ title: "Update Failed", message: err.message, type: "error" });
+      showToast({
+        title: "Update Failed",
+        message: getSafeErrorMessage(err, "Unable to update featured status."),
+        type: "error",
+      });
     } finally {
       setBusyId(null);
     }
@@ -372,7 +591,11 @@ export default function MenuRecipeManager({
 
       await onRefresh();
     } catch (err) {
-      showToast({ title: "Delete Failed", message: err.message, type: "error" });
+      showToast({
+        title: "Delete Failed",
+        message: getSafeErrorMessage(err, "Unable to delete menu item."),
+        type: "error",
+      });
     } finally {
       setBusyId(null);
     }
@@ -389,7 +612,7 @@ export default function MenuRecipeManager({
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search drinks or pastries..."
+              placeholder="Search items or allergens..."
               className="w-full rounded-full border border-[#D0D5DA] bg-[#F5F6F7] py-2 pr-4 pl-10 text-xs font-medium text-[#2B1608] placeholder:text-[#7A5036]/60 sm:text-sm"
             />
           </div>
@@ -401,22 +624,33 @@ export default function MenuRecipeManager({
             className="rounded-full border border-[#D0D5DA] bg-[#F5F6F7] px-4 py-2 text-xs font-semibold text-[#2B1608] sm:text-sm"
           >
             <option value="all">All Categories ({menuItems.length})</option>
-            {availableCategories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
+            {categoryList.map((cat) => (
+              <option key={cat.name} value={cat.name}>
+                {cat.name} ({itemCountByCategory[cat.name] || 0})
               </option>
             ))}
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0F5278] px-5 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] sm:text-sm"
-        >
-          <Plus className="h-4 w-4" />
-          Add Menu Item &amp; Recipe
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setCategoryModalOpen(true)}
+            className="inline-flex items-center justify-center gap-2 rounded-full border border-[#426680] bg-[#F5F6F7] px-4 py-2.5 text-xs font-semibold text-[#0F5278] transition-colors hover:bg-[#0F5278] hover:text-[#FFFFFF] sm:text-sm"
+          >
+            <Tags className="h-4 w-4" />
+            Manage Categories ({categoryList.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0F5278] px-5 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] sm:text-sm"
+          >
+            <Plus className="h-4 w-4" />
+            Add Menu Item &amp; Recipe
+          </button>
+        </div>
       </div>
 
       {/* Menu Cards Grid */}
@@ -435,6 +669,9 @@ export default function MenuRecipeManager({
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {filteredMenu.map((item) => {
             const recipes = item.menu_item_recipes || [];
+            const itemAllergens = Array.isArray(item.allergens)
+              ? item.allergens
+              : [];
             const hasDepletedIngredient = recipes.some((r) => {
               const stock = Number(r.inventory_items?.current_stock || 0);
               return stock < Number(r.quantity_required || 0);
@@ -451,7 +688,7 @@ export default function MenuRecipeManager({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <span className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
-                        {item.category}
+                        {item.category || "Uncategorized"}
                       </span>
                       <div className="mt-1 flex flex-wrap items-center gap-2">
                         <h3 className="font-editorial text-2xl font-semibold text-[#2B1608]">
@@ -467,14 +704,34 @@ export default function MenuRecipeManager({
                     </div>
 
                     <span className="tabular-prices rounded-lg border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-1 text-base font-bold text-[#2B1608]">
-                      ${Number(item.price).toFixed(2)}
+                      ₱{Number(item.price).toFixed(2)}
                     </span>
                   </div>
 
                   {/* Description */}
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#7A5036]">
-                    {item.description}
-                  </p>
+                  {item.description && (
+                    <p className="mt-2.5 text-sm leading-relaxed text-[#7A5036]">
+                      {item.description}
+                    </p>
+                  )}
+
+                  {/* Allergen Warning Badges */}
+                  {itemAllergens.length > 0 && (
+                    <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9A3412] uppercase">
+                        <ShieldAlert className="h-3.5 w-3.5" />
+                        Contains:
+                      </span>
+                      {itemAllergens.map((allergen) => (
+                        <span
+                          key={allergen}
+                          className="rounded-full border border-[#FDBA74] bg-[#FFF7ED] px-2.5 py-0.5 text-[11px] font-semibold text-[#9A3412]"
+                        >
+                          {allergen}
+                        </span>
+                      ))}
+                    </div>
+                  )}
 
                   {/* Recipe Bill of Materials Box */}
                   <div className="mt-4 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] p-3.5">
@@ -639,6 +896,7 @@ export default function MenuRecipeManager({
                   </label>
                   <input
                     type="text"
+                    maxLength={80}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g., Vanilla Bean Oat Latte"
@@ -647,25 +905,35 @@ export default function MenuRecipeManager({
                 </div>
 
                 <div className="sm:col-span-4">
-                  <label className="block text-xs font-semibold text-[#2B1608]">
-                    Category *
-                  </label>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-[#2B1608]">
+                      Category *
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryModalOpen(true)}
+                      className="text-[11px] font-semibold text-[#0F5278] hover:underline"
+                    >
+                      + Manage
+                    </button>
+                  </div>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-2 text-sm text-[#2B1608]"
                   >
-                    {availableCategories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                    {categoryList.map((cat) => (
+                      <option key={cat.name} value={cat.name}>
+                        {cat.name}
                       </option>
                     ))}
+                    <option value="Uncategorized">Uncategorized</option>
                   </select>
                 </div>
 
                 <div className="sm:col-span-3">
                   <label className="block text-xs font-semibold text-[#2B1608]">
-                    Price (USD) *
+                    Price (PHP ₱) *
                   </label>
                   <input
                     type="number"
@@ -673,7 +941,7 @@ export default function MenuRecipeManager({
                     step="0.01"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    placeholder="5.75"
+                    placeholder="150.00"
                     className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
                   />
                 </div>
@@ -686,11 +954,82 @@ export default function MenuRecipeManager({
                 </label>
                 <textarea
                   rows={2}
+                  maxLength={300}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe origin notes, milk texture, or preparation method..."
                   className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
                 />
+              </div>
+
+              {/* Allergen Warnings */}
+              <div className="rounded-xl border border-[#FDBA74] bg-[#FFF7ED]/70 p-4">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-[#9A3412]">
+                  <ShieldAlert className="h-4 w-4 text-[#9A3412]" />
+                  Allergens (Displayed as Customer Safety Warnings)
+                </label>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {PRESET_ALLERGENS.map((allergenLabel) => {
+                    const active = allergens.includes(allergenLabel);
+                    return (
+                      <button
+                        key={allergenLabel}
+                        type="button"
+                        onClick={() => toggleAllergen(allergenLabel)}
+                        className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+                          active
+                            ? "bg-[#9A3412] text-[#FFFFFF]"
+                            : "border border-[#FDBA74] bg-[#FFFFFF] text-[#9A3412] hover:bg-[#FFEDD5]"
+                        }`}
+                      >
+                        {active ? `✓ ${allergenLabel}` : `+ ${allergenLabel}`}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Custom Allergen Chips (if any non-preset allergens exist) */}
+                {allergens.filter((a) => !PRESET_ALLERGENS.includes(a)).length >
+                  0 && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {allergens
+                      .filter((a) => !PRESET_ALLERGENS.includes(a))
+                      .map((custom) => (
+                        <button
+                          key={custom}
+                          type="button"
+                          onClick={() => toggleAllergen(custom)}
+                          className="rounded-full bg-[#9A3412] px-3 py-1 text-xs font-semibold text-[#FFFFFF]"
+                        >
+                          ✓ {custom} ×
+                        </button>
+                      ))}
+                  </div>
+                )}
+
+                <div className="mt-2.5 flex gap-2">
+                  <input
+                    type="text"
+                    maxLength={30}
+                    value={customAllergen}
+                    onChange={(e) => setCustomAllergen(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomAllergen();
+                      }
+                    }}
+                    placeholder="Add custom allergen (e.g., Sulfites, Crustaceans)..."
+                    className="flex-1 rounded-xl border border-[#FDBA74] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#2B1608]"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddCustomAllergen}
+                    className="rounded-xl border border-[#9A3412] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#9A3412] hover:bg-[#FFEDD5]"
+                  >
+                    Add Allergen
+                  </button>
+                </div>
               </div>
 
               {/* Dietary & Editorial Tags */}
@@ -722,6 +1061,7 @@ export default function MenuRecipeManager({
                 <div className="mt-2.5 flex gap-2">
                   <input
                     type="text"
+                    maxLength={30}
                     value={customTag}
                     onChange={(e) => setCustomTag(e.target.value)}
                     onKeyDown={(e) => {
@@ -766,9 +1106,7 @@ export default function MenuRecipeManager({
                 </label>
               </div>
 
-              {/* =============================================================
-                  RECIPE BUILDER (Links Inventory Ingredients -> Auto-Deduction)
-              ============================================================== */}
+              {/* RECIPE BUILDER */}
               <div className="rounded-2xl border border-[#426680] bg-[#F5F6F7] p-4 sm:p-5">
                 <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
                   <div>
@@ -793,7 +1131,8 @@ export default function MenuRecipeManager({
 
                 {recipeRows.length === 0 ? (
                   <p className="mt-3 rounded-xl border border-dashed border-[#D0D5DA] bg-[#FFFFFF] p-4 text-center text-xs text-[#7A5036]">
-                    No recipe ingredients attached yet. Click <strong>+ Add Ingredient</strong> to link raw inventory stock.
+                    No recipe ingredients attached yet. Click{" "}
+                    <strong>+ Add Ingredient</strong> to link raw inventory stock.
                   </p>
                 ) : (
                   <div className="mt-3 space-y-2.5">
@@ -891,6 +1230,116 @@ export default function MenuRecipeManager({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* =====================================================================
+          MANAGE MENU CATEGORIES MODAL (ADD & DELETE)
+      ====================================================================== */}
+      {categoryModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="manage-categories-title"
+          className="fixed inset-0 z-[60] flex items-center justify-center overflow-y-auto bg-[#2B1608]/55 p-4 backdrop-blur-xs"
+        >
+          <div className="my-8 w-full max-w-lg rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-xl sm:p-7">
+            <div className="flex items-center justify-between border-b border-[#D0D5DA] pb-3.5">
+              <div className="flex items-center gap-2">
+                <FolderPlus className="h-5 w-5 text-[#0F5278]" />
+                <h3
+                  id="manage-categories-title"
+                  className="font-editorial text-2xl font-semibold text-[#2B1608]"
+                >
+                  Menu Categories
+                </h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCategoryModalOpen(false)}
+                aria-label="Close categories modal"
+                className="rounded-full border border-[#D0D5DA] p-1.5 text-[#2B1608] hover:border-[#426680]"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Add Category Form */}
+            <form onSubmit={handleAddCategory} className="mt-4 flex gap-2">
+              <input
+                type="text"
+                maxLength={50}
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="New category (e.g., Matcha & Tea)..."
+                className="flex-1 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
+              />
+              <button
+                type="submit"
+                disabled={savingCategory}
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#0F5278] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] disabled:opacity-65"
+              >
+                {savingCategory ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Plus className="h-4 w-4" />
+                )}
+                Add
+              </button>
+            </form>
+
+            {/* Deletion Safety Note */}
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] p-3 text-xs text-[#7A5036]">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
+              <span>
+                Deleting a category moves any drinks inside it to{" "}
+                <strong className="text-[#2B1608]">Uncategorized</strong> so no
+                menu items are lost.
+              </span>
+            </div>
+
+            {/* Category List */}
+            <ul className="mt-4 max-h-72 divide-y divide-[#D0D5DA] overflow-y-auto rounded-xl border border-[#D0D5DA]">
+              {categoryList.map((cat) => {
+                const count = itemCountByCategory[cat.name] || 0;
+                const isDeleting = deletingCategoryKey === (cat.id || cat.name);
+
+                return (
+                  <li
+                    key={cat.name}
+                    className="flex items-center justify-between bg-[#FFFFFF] px-4 py-3"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[#2B1608]">
+                        {cat.name}
+                      </p>
+                      <p className="tabular-prices text-xs text-[#7A5036]">
+                        {count} {count === 1 ? "item" : "items"}
+                      </p>
+                    </div>
+
+                    {cat.name !== "Uncategorized" && (
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => handleDeleteCategory(cat)}
+                        aria-label={`Delete category ${cat.name}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#7A5036]/40 bg-[#F5F6F7] px-3 py-1.5 text-xs font-semibold text-[#7A5036] transition-colors hover:border-[#7A5036] hover:text-[#2B1608] disabled:opacity-50"
+                      >
+                        {isDeleting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        Delete
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         </div>
       )}

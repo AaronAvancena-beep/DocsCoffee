@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   Sparkles,
@@ -10,6 +9,7 @@ import {
   Minus,
   Star,
   AlertTriangle,
+  ShieldAlert,
   Coffee,
   ArrowUpRight,
   Smartphone,
@@ -143,6 +143,7 @@ export default function MenuPage({ onNavigate }) {
   const [fetchError, setFetchError] = useState(false);
 
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [excludedAllergens, setExcludedAllergens] = useState([]);
 
   // FETCH LIVE MENU FROM SUPABASE
   const fetchLiveMenu = useCallback(async () => {
@@ -170,6 +171,7 @@ export default function MenuPage({ onNavigate }) {
           description,
           price,
           tags,
+          allergens,
           is_available,
           is_featured,
           created_at,
@@ -189,19 +191,11 @@ export default function MenuPage({ onNavigate }) {
       if (error) {
         throw error;
       }
-      console.log("[SUPABASE MENU DATA]", data);
 
-      // Supabase is the source of truth.
-      // An empty database result should NOT display the old sample menu.
       if (!data || data.length === 0) {
-        console.warn(
-          "[Doc's Coffee] No menu items found in Supabase."
-        );
-
         setLiveItems([]);
         setUsingFallback(false);
         setFetchError(false);
-
         return;
       }
 
@@ -216,6 +210,7 @@ export default function MenuPage({ onNavigate }) {
           price: Number(item.price) || 0,
           description: item.description || "",
           tags: Array.isArray(item.tags) ? item.tags : [],
+          allergens: Array.isArray(item.allergens) ? item.allergens : [],
           is_featured: Boolean(item.is_featured),
           is_available: item.is_available !== false,
           canOrder: stockStatus.canOrder,
@@ -226,15 +221,8 @@ export default function MenuPage({ onNavigate }) {
       setLiveItems(enriched);
       setUsingFallback(false);
       setFetchError(false);
-
-      console.log(
-        `[Doc's Coffee] Loaded ${enriched.length} menu items from Supabase.`
-      );
     } catch (err) {
-      console.error(
-        "[Doc's Coffee] Live menu fetch failed:",
-        err
-      );
+      console.error("[Doc's Coffee] Live menu fetch failed:", err);
 
       setLiveItems([]);
       setUsingFallback(false);
@@ -248,30 +236,55 @@ export default function MenuPage({ onNavigate }) {
     fetchLiveMenu();
   }, [fetchLiveMenu, menuRefreshTrigger]);
 
+  // COLLECT DISTINCT ALLERGENS PRESENT ON MENU
+  const availableAllergens = useMemo(() => {
+    const set = new Set();
+    liveItems.forEach((item) => {
+      (item.allergens || []).forEach((allergen) => {
+        const clean = String(allergen || "").trim();
+        if (clean) set.add(clean);
+      });
+    });
+    return Array.from(set).sort((a, b) => a.localeCompare(b));
+  }, [liveItems]);
+
+  const toggleExcludedAllergen = (allergen) => {
+    setExcludedAllergens((prev) =>
+      prev.includes(allergen)
+        ? prev.filter((a) => a !== allergen)
+        : [...prev, allergen]
+    );
+  };
+
+  // APPLY ALLERGEN EXCLUSION BEFORE GROUPING
+  const allergenSafeItems = useMemo(() => {
+    if (excludedAllergens.length === 0) return liveItems;
+    const blocked = new Set(excludedAllergens.map((a) => a.toLowerCase()));
+    return liveItems.filter(
+      (item) =>
+        !(item.allergens || []).some((a) => blocked.has(a.toLowerCase()))
+    );
+  }, [liveItems, excludedAllergens]);
+
   // GROUP LIVE SUPABASE MENU ITEMS
   const groupedCategories = useMemo(() => {
-    if (!liveItems || liveItems.length === 0) {
+    if (!allergenSafeItems || allergenSafeItems.length === 0) {
       return [];
     }
 
     const map = new Map();
 
-    for (const item of liveItems) {
-      const catName = (
-        item.category || "Other Offerings"
-      ).trim();
+    for (const item of allergenSafeItems) {
+      const catName = (item.category || "Other Offerings").trim();
 
       if (!map.has(catName)) {
         const meta = CATEGORY_META[catName] || {
-          subtitle:
-            "Explore the selections available at Doc's Coffee.",
+          subtitle: "Explore the selections available at Doc's Coffee.",
           serviceNote: "Freshly Prepared",
         };
 
         map.set(catName, {
-          id: catName
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-"),
+          id: catName.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
           group: meta.serviceNote,
           title: catName,
           subtitle: meta.subtitle,
@@ -300,29 +313,30 @@ export default function MenuPage({ onNavigate }) {
     });
 
     return allGroups;
-  }, [liveItems]);
+  }, [allergenSafeItems]);
 
   // FILTER CATEGORIES
   const filteredCategories = useMemo(() => {
     return groupedCategories.filter(
-      (cat) =>
-        selectedCategory === "all" ||
-        cat.id === selectedCategory
+      (cat) => selectedCategory === "all" || cat.id === selectedCategory
     );
   }, [groupedCategories, selectedCategory]);
 
   const totalVisibleItems = useMemo(
     () =>
       filteredCategories.reduce(
-        (sum, category) =>
-          sum + category.items.length,
+        (sum, category) => sum + category.items.length,
         0
       ),
     [filteredCategories]
   );
 
+  const hasActiveFilters =
+    selectedCategory !== "all" || excludedAllergens.length > 0;
+
   const resetFilters = () => {
     setSelectedCategory("all");
+    setExcludedAllergens([]);
   };
 
   const getCartQuantity = (itemId) => {
@@ -422,7 +436,7 @@ export default function MenuPage({ onNavigate }) {
         <span />
       </div>
 
-      {/* CATEGORY FILTERS */}
+      {/* CATEGORY & ALLERGEN FILTERS */}
       <section id="browse-menu" className="menu-filter-section">
         <div className="menu-container">
           <div className="menu-section-heading">
@@ -464,22 +478,65 @@ export default function MenuPage({ onNavigate }) {
                   key={category.id}
                   type="button"
                   role="tab"
-                  aria-selected={
-                    selectedCategory === category.id
-                  }
-                  onClick={() =>
-                    setSelectedCategory(category.id)
-                  }
+                  aria-selected={selectedCategory === category.id}
+                  onClick={() => setSelectedCategory(category.id)}
                   className={`menu-filter-pill ${
-                    selectedCategory === category.id
-                      ? "is-active"
-                      : ""
+                    selectedCategory === category.id ? "is-active" : ""
                   }`}
                 >
                   {category.title}
                 </button>
               ))}
             </div>
+
+            {/* ALLERGEN EXCLUSION FILTER */}
+            {availableAllergens.length > 0 && (
+              <div
+                style={{
+                  marginTop: "14px",
+                  paddingTop: "14px",
+                  borderTop: "1px solid rgba(43, 22, 8, 0.1)",
+                }}
+              >
+                <div
+                  className="menu-filter-panel__label"
+                  style={{ marginBottom: "8px", color: "#9A3412" }}
+                >
+                  <ShieldAlert size={16} />
+                  Exclude Allergens
+                </div>
+
+                <div className="menu-filter-buttons">
+                  {availableAllergens.map((allergen) => {
+                    const isExcluded = excludedAllergens.includes(allergen);
+                    return (
+                      <button
+                        key={allergen}
+                        type="button"
+                        aria-pressed={isExcluded}
+                        onClick={() => toggleExcludedAllergen(allergen)}
+                        className="menu-filter-pill"
+                        style={
+                          isExcluded
+                            ? {
+                                backgroundColor: "#9A3412",
+                                borderColor: "#9A3412",
+                                color: "#FFFFFF",
+                              }
+                            : {
+                                backgroundColor: "#FFF7ED",
+                                borderColor: "#FDBA74",
+                                color: "#9A3412",
+                              }
+                        }
+                      >
+                        {isExcluded ? `✕ No ${allergen}` : `No ${allergen}`}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="menu-filter-panel__bottom">
               <div className="menu-filter-status">
@@ -488,7 +545,7 @@ export default function MenuPage({ onNavigate }) {
                   {totalVisibleItems === 1 ? "item" : "items"} found
                 </span>
 
-                {selectedCategory !== "all" && (
+                {hasActiveFilters && (
                   <button
                     type="button"
                     onClick={resetFilters}
@@ -552,13 +609,17 @@ export default function MenuPage({ onNavigate }) {
                   <h2>
                     {fetchError
                       ? "Menu temporarily unavailable"
-                      : "No menu items available yet"}
+                      : excludedAllergens.length > 0
+                        ? "No matching allergen-free items"
+                        : "No menu items available yet"}
                   </h2>
 
                   <p>
                     {fetchError
                       ? "Please check your connection and try again."
-                      : "Our menu is being updated. Please check back soon."}
+                      : excludedAllergens.length > 0
+                        ? "Try removing one of your excluded allergen filters to see more options."
+                        : "Our menu is being updated. Please check back soon."}
                   </p>
 
                   {fetchError && (
@@ -571,7 +632,7 @@ export default function MenuPage({ onNavigate }) {
                     </button>
                   )}
 
-                  {!fetchError && selectedCategory !== "all" && (
+                  {!fetchError && hasActiveFilters && (
                     <button
                       type="button"
                       onClick={resetFilters}
@@ -583,15 +644,12 @@ export default function MenuPage({ onNavigate }) {
                 </div>
               ) : (
                 filteredCategories.map((category, idx) => {
-                  const originalIndex =
-                    groupedCategories.findIndex(
-                      (item) => item.id === category.id
-                    );
+                  const originalIndex = groupedCategories.findIndex(
+                    (item) => item.id === category.id
+                  );
 
                   const colorClass =
-                    categoryColors[
-                      originalIndex % categoryColors.length
-                    ];
+                    categoryColors[originalIndex % categoryColors.length];
 
                   return (
                     <section
@@ -611,8 +669,7 @@ export default function MenuPage({ onNavigate }) {
                               </span>
 
                               <span>
-                                {category.group ||
-                                  category.serviceNote}
+                                {category.group || category.serviceNote}
                               </span>
                             </div>
 
@@ -632,17 +689,18 @@ export default function MenuPage({ onNavigate }) {
                       <div className="menu-category-card__body">
                         <ul>
                           {category.items.map((item, itemIndex) => {
-                            const inCartQty =
-                              getCartQuantity(item.id);
-
-                            const isSoldOut =
-                              !item.canOrder;
-
+                            const inCartQty = getCartQuantity(item.id);
+                            const isSoldOut = !item.canOrder;
                             const isLowServings =
                               !isSoldOut &&
                               typeof item.maxServings === "number" &&
                               item.maxServings > 0 &&
                               item.maxServings <= 3;
+
+                            const hasDetails =
+                              Boolean(item.description) ||
+                              (item.tags || []).length > 0 ||
+                              (item.allergens || []).length > 0;
 
                             return (
                               <li
@@ -654,26 +712,22 @@ export default function MenuPage({ onNavigate }) {
                                 <div className="menu-item__main">
                                   <div className="menu-item__identity">
                                     <span className="menu-item__number">
-                                      {String(itemIndex + 1).padStart(
-                                        2,
-                                        "0"
-                                      )}
+                                      {String(itemIndex + 1).padStart(2, "0")}
                                     </span>
 
                                     <div>
                                       <div className="menu-item__title-row">
                                         <h3>{item.name}</h3>
 
-                                        {item.is_featured &&
-                                          !isSoldOut && (
-                                            <span className="menu-status menu-status--featured">
-                                              <Star
-                                                size={11}
-                                                fill="currentColor"
-                                              />
-                                              Featured
-                                            </span>
-                                          )}
+                                        {item.is_featured && !isSoldOut && (
+                                          <span className="menu-status menu-status--featured">
+                                            <Star
+                                              size={11}
+                                              fill="currentColor"
+                                            />
+                                            Featured
+                                          </span>
+                                        )}
 
                                         {isSoldOut && (
                                           <span className="menu-status menu-status--sold">
@@ -692,8 +746,7 @@ export default function MenuPage({ onNavigate }) {
 
                                   <div className="menu-item__purchase">
                                     <span className="menu-item__price">
-                                      ₱
-                                      {Number(item.price).toFixed(2)}
+                                      ₱{Number(item.price).toFixed(2)}
                                     </span>
 
                                     {isSoldOut ? (
@@ -723,9 +776,7 @@ export default function MenuPage({ onNavigate }) {
 
                                         <button
                                           type="button"
-                                          onClick={() =>
-                                            addItem(item)
-                                          }
+                                          onClick={() => addItem(item)}
                                           aria-label={`Add another ${item.name}`}
                                         >
                                           <Plus size={14} />
@@ -734,9 +785,7 @@ export default function MenuPage({ onNavigate }) {
                                     ) : (
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          addItem(item)
-                                        }
+                                        onClick={() => addItem(item)}
                                         className="menu-add-button"
                                       >
                                         <Plus size={14} />
@@ -746,16 +795,66 @@ export default function MenuPage({ onNavigate }) {
                                   </div>
                                 </div>
 
-                                {item.description && (
+                                {hasDetails && (
                                   <div className="menu-item__details">
-                                    <p>{item.description}</p>
+                                    {item.description && (
+                                      <p>{item.description}</p>
+                                    )}
+
+                                    {(item.allergens || []).length > 0 && (
+                                      <div
+                                        className="menu-item__allergens"
+                                        style={{
+                                          display: "flex",
+                                          flexWrap: "wrap",
+                                          alignItems: "center",
+                                          gap: "6px",
+                                          marginTop: item.description
+                                            ? "8px"
+                                            : "0",
+                                        }}
+                                      >
+                                        <span
+                                          style={{
+                                            display: "inline-flex",
+                                            alignItems: "center",
+                                            gap: "4px",
+                                            fontSize: "11px",
+                                            fontWeight: 700,
+                                            textTransform: "uppercase",
+                                            letterSpacing: "0.04em",
+                                            color: "#9A3412",
+                                          }}
+                                        >
+                                          <ShieldAlert size={13} />
+                                          Contains:
+                                        </span>
+
+                                        {item.allergens.map((allergen) => (
+                                          <span
+                                            key={allergen}
+                                            style={{
+                                              display: "inline-flex",
+                                              alignItems: "center",
+                                              borderRadius: "999px",
+                                              border: "1px solid #FDBA74",
+                                              backgroundColor: "#FFF7ED",
+                                              color: "#9A3412",
+                                              padding: "2px 9px",
+                                              fontSize: "11px",
+                                              fontWeight: 600,
+                                            }}
+                                          >
+                                            {allergen}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
 
                                     {(item.tags || []).length > 0 && (
                                       <div className="menu-item__tags">
                                         {item.tags.map((tag) => (
-                                          <span key={tag}>
-                                            {tag}
-                                          </span>
+                                          <span key={tag}>{tag}</span>
                                         ))}
                                       </div>
                                     )}
@@ -844,9 +943,7 @@ export default function MenuPage({ onNavigate }) {
 
                 <div>
                   <strong>Take your time.</strong>
-                  <p>
-                    Good coffee is always worth the pause.
-                  </p>
+                  <p>Good coffee is always worth the pause.</p>
                 </div>
               </div>
             </aside>

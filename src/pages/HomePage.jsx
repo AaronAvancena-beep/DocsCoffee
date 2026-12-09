@@ -1,5 +1,4 @@
-
-import React from "react";
+import React, { useState, useEffect } from "react";
 import {
   ArrowRight,
   CalendarDays,
@@ -9,9 +8,69 @@ import {
 } from "lucide-react";
 
 import { CAFE_INFO, SIGNATURE_DRINKS } from "../data/homeData";
+import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import "./HomePage.css";
 
 export default function HomePage({ onNavigate }) {
+  const [featuredItems, setFeaturedItems] = useState(SIGNATURE_DRINKS);
+  const [loadingFeatured, setLoadingFeatured] = useState(
+    Boolean(isSupabaseConfigured && supabase)
+  );
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) {
+      setLoadingFeatured(false);
+      return;
+    }
+
+    let isMounted = true;
+
+    async function fetchFeaturedMenu() {
+      try {
+        const { data, error } = await supabase
+          .from("menu_items")
+          .select("*")
+          .eq("is_available", true)
+          .order("created_at", { ascending: true })
+          .limit(4);
+
+        if (!isMounted) return;
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+          setFeaturedItems(data);
+        }
+      } catch (err) {
+        if (import.meta.env.DEV) {
+          console.error("[Doc’s Coffee] Featured menu fetch error:", err);
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingFeatured(false);
+        }
+      }
+    }
+
+    fetchFeaturedMenu();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const formatItemPrice = (rawPrice) => {
+    if (typeof rawPrice === "number" && !Number.isNaN(rawPrice)) {
+      return `₱${rawPrice.toFixed(2)}`;
+    }
+    if (typeof rawPrice === "string" && rawPrice.trim() !== "") {
+      const numeric = Number(rawPrice);
+      if (!Number.isNaN(numeric)) {
+        return `₱${numeric.toFixed(2)}`;
+      }
+      return rawPrice.replace(/^\$/, "₱");
+    }
+    return "Price TBA";
+  };
+
   return (
     <main className="home-page">
       {/* HERO */}
@@ -105,7 +164,7 @@ export default function HomePage({ onNavigate }) {
         </div>
       </section>
 
-      {/* FEATURED MENU */}
+      {/* FEATURED MENU (Live from Supabase menu_items) */}
       <section className="home-featured-section">
         <div className="home-container">
           <div className="home-section-heading">
@@ -130,12 +189,16 @@ export default function HomePage({ onNavigate }) {
             </button>
           </div>
 
-          <div className="home-menu-grid">
-            {SIGNATURE_DRINKS.map((item) => (
+          <div
+            className="home-menu-grid"
+            aria-busy={loadingFeatured ? "true" : "false"}
+          >
+            {featuredItems.map((item) => (
               <article className="home-menu-card" key={item.id}>
                 <div className="home-menu-image-wrap">
                   <img
                     src={
+                      item.image_url ||
                       item.image ||
                       "https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?w=900&q=85"
                     }
@@ -150,11 +213,11 @@ export default function HomePage({ onNavigate }) {
 
                 <div className="home-menu-card-content">
                   <h3>{item.name}</h3>
-                  <p>{item.notes}</p>
+                  <p>{item.description || item.notes}</p>
 
                   <div className="home-menu-card-footer">
                     <span className="home-menu-price">
-                      {item.price || "Price TBA"}
+                      {formatItemPrice(item.price)}
                     </span>
 
                     <button
