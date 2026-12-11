@@ -204,9 +204,9 @@ export default function CartDrawer({ onNavigateToMenu }) {
       `Doc’s Coffee — Order #${receipt.orderNumber} (${receipt.orderType})`,
       `Guest: ${receipt.customerName} · ${receipt.placedAt}`,
       ...receipt.items.map(
-        (i) => `• ${i.quantity}x ${i.name} — ₱${(i.price * i.quantity).toFixed(2)}`
+        (i) => `• ${i.quantity}x ${i.name} — $${(i.price * i.quantity).toFixed(2)}`
       ),
-      `Total: ₱${receipt.totalAmount.toFixed(2)}`,
+      `Total: $${receipt.totalAmount.toFixed(2)}`,
     ];
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(lines.join("\n"));

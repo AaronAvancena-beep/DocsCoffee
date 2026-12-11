@@ -139,7 +139,6 @@ export default function MenuPage({ onNavigate }) {
 
   const [liveItems, setLiveItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [fetchError, setFetchError] = useState(false);
 
   const [selectedCategory, setSelectedCategory] = useState("all");
@@ -149,12 +148,9 @@ export default function MenuPage({ onNavigate }) {
   const fetchLiveMenu = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
       console.error("[Doc's Coffee] Supabase is not configured.");
-
       setLiveItems([]);
-      setUsingFallback(false);
       setFetchError(true);
       setLoading(false);
-
       return;
     }
 
@@ -194,7 +190,6 @@ export default function MenuPage({ onNavigate }) {
 
       if (!data || data.length === 0) {
         setLiveItems([]);
-        setUsingFallback(false);
         setFetchError(false);
         return;
       }
@@ -219,13 +214,10 @@ export default function MenuPage({ onNavigate }) {
       });
 
       setLiveItems(enriched);
-      setUsingFallback(false);
       setFetchError(false);
     } catch (err) {
       console.error("[Doc's Coffee] Live menu fetch failed:", err);
-
       setLiveItems([]);
-      setUsingFallback(false);
       setFetchError(true);
     } finally {
       setLoading(false);
@@ -495,12 +487,12 @@ export default function MenuPage({ onNavigate }) {
                 style={{
                   marginTop: "14px",
                   paddingTop: "14px",
-                  borderTop: "1px solid rgba(43, 22, 8, 0.1)",
+                  borderTop: "1px solid rgba(255, 255, 255, 0.16)",
                 }}
               >
                 <div
                   className="menu-filter-panel__label"
-                  style={{ marginBottom: "8px", color: "#9A3412" }}
+                  style={{ marginBottom: "8px", color: "var(--cream)" }}
                 >
                   <ShieldAlert size={16} />
                   Exclude Allergens
