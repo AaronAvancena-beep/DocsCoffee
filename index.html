@@ -1,18 +1,58 @@
+
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Doc’s Coffee — Specialty Roastery &amp; Café</title>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+
+    <style>
+      html,
+      body,
+      #root {
+        margin: 0;
+        min-height: 100%;
+        background: #214371;
+      }
+
+
+      #initial-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 999999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background:
+          radial-gradient(circle at 50% 45%, #3b587a 0%, transparent 55%),
+          linear-gradient(135deg, #214371, #184e77, #2c130b);
+      }
+
+      body:not(.app-loading) #initial-loader {
+        display: none;
+      }
+    </style>
   </head>
+
   <body>
+    <div id="initial-loader">
+      <img
+        src="/docs_logo.png"
+        alt="Loading Doc's Coffee"
+        style="width: 145px; height: 145px; object-fit: contain;"
+      />
+    </div>
+
     <div id="root"></div>
+
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

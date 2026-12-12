@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useCallback } from "react";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
@@ -9,6 +10,7 @@ import BookingPage from "./pages/BookingPage";
 import AdminPage from "./pages/AdminPage";
 import { ToastProvider } from "./context/ToastContext";
 import { CartProvider, useCart } from "./context/CartContext";
+import OpeningAnimation from "./components/OpeningAnimation";
 
 const PAGE_TO_PATH = {
   home: "/",
@@ -20,10 +22,12 @@ const PAGE_TO_PATH = {
 
 function getPageFromPath(pathname) {
   const clean = pathname.replace(/\/+$/, "") || "/";
+
   if (clean === "/menu") return "menu";
   if (clean === "/products") return "products";
   if (clean === "/booking") return "booking";
   if (clean === "/admin") return "admin";
+
   return "home";
 }
 
@@ -31,13 +35,20 @@ function AppShell() {
   const [activePage, setActivePage] = useState(() =>
     getPageFromPath(window.location.pathname)
   );
+
+  const [showOpening, setShowOpening] = useState(
+    () => getPageFromPath(window.location.pathname) !== "admin"
+  );
+
   const { totalItems, openCart } = useCart();
 
   const navigateTo = useCallback((pageId) => {
     const targetPath = PAGE_TO_PATH[pageId] || "/";
+
     if (window.location.pathname !== targetPath) {
       window.history.pushState({ page: pageId }, "", targetPath);
     }
+
     setActivePage(pageId);
     window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
@@ -46,12 +57,24 @@ function AppShell() {
     const handlePopState = () => {
       setActivePage(getPageFromPath(window.location.pathname));
     };
+
     window.addEventListener("popstate", handlePopState);
+
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
   if (activePage === "admin") {
     return <AdminPage onNavigate={navigateTo} />;
+  }
+
+  // Show ONLY the opening animation.
+  // The actual website will mount after the animation completes.
+  if (showOpening) {
+    return (
+      <OpeningAnimation
+        onComplete={() => setShowOpening(false)}
+      />
+    );
   }
 
   return (
