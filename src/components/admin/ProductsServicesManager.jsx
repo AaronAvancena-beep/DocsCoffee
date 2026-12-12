@@ -394,7 +394,7 @@ export default function ProductsServicesManager({
                       </div>
 
                       <span className="tabular-prices rounded-lg border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-1 text-base font-bold text-[#2B1608]">
-                        ${Number(prod.price).toFixed(2)}
+                        ₱{Number(prod.price).toFixed(2)}
                       </span>
                     </div>
 
@@ -614,7 +614,7 @@ export default function ProductsServicesManager({
 
                 <div>
                   <label className="block text-xs font-semibold text-[#2B1608]">
-                    Price (USD) *
+                    Price (PHP ₱) *
                   </label>
                   <input
                     type="number"
@@ -624,7 +624,7 @@ export default function ProductsServicesManager({
                     onChange={(e) =>
                       setProductForm({ ...productForm, price: e.target.value })
                     }
-                    placeholder="22.00"
+                    placeholder="850.00"
                     className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
                   />
                 </div>
@@ -814,7 +814,7 @@ export default function ProductsServicesManager({
                         price_label: e.target.value,
                       })
                     }
-                    placeholder="Starting at $650"
+                    placeholder="Starting at ₱18,500"
                     className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-xs text-[#2B1608]"
                   />
                 </div>

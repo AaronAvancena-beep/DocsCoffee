@@ -1,4 +1,3 @@
-
 import React, { useState, useMemo } from "react";
 import {
   ClipboardList,
@@ -106,22 +105,51 @@ export default function OrdersReservationsManager({
     if (!supabase || busyId) return;
 
     setBusyId(order.id);
+    const ticketNumber = order.ticket_number || order.order_number;
 
     try {
-      const { error } = await supabase
-        .from("orders")
-        .update({ status: nextStatus })
-        .eq("id", order.id);
+      const { data, error } = await supabase.rpc(
+        "update_order_status_and_sync_inventory",
+        {
+          p_order_id: order.id,
+          p_new_status: nextStatus,
+        }
+      );
 
       if (error) throw error;
 
-      showToast({
-        title: `Order #${order.order_number} Updated`,
-        message: `Status changed to ${
+      const affected = Number(data?.ingredients_affected || 0);
+      const unlinked = Array.isArray(data?.unlinked_items)
+        ? data.unlinked_items
+        : [];
+
+      let toastMessage = `Status changed to ${
+        ORDER_STATUS_META[nextStatus]?.label || nextStatus
+      }.`;
+
+      if (nextStatus === "completed") {
+        if (affected > 0 && unlinked.length === 0) {
+          toastMessage = `Completed and deducted ${affected} ${
+            affected === 1 ? "ingredient" : "ingredients"
+          } from inventory.`;
+        } else if (affected > 0 && unlinked.length > 0) {
+          toastMessage = `Deducted ${affected} ingredient(s). No recipe linked for: ${unlinked.join(", ")}.`;
+        } else {
+          toastMessage = `Completed, but no ingredients were deducted because ${
+            unlinked.length > 0 ? unlinked.join(", ") : "these items"
+          } have no recipe linked in Menu & Recipes.`;
+        }
+      } else if (order.inventory_deducted && affected > 0) {
+        toastMessage = `Status changed to ${
           ORDER_STATUS_META[nextStatus]?.label || nextStatus
-        }.`,
-        type: "success",
-        duration: 2800,
+        } and restored ${affected} deducted ingredient(s) to inventory.`;
+      }
+
+      showToast({
+        title: `Ticket #${ticketNumber} Updated`,
+        message: toastMessage,
+        type: nextStatus === "completed" && affected === 0 ? "info" : "success",
+        duration: 4000,
       });
 
       await onRefresh();
@@ -140,6 +168,7 @@ export default function OrdersReservationsManager({
     if (!supabase || busyId) return;
 
     setBusyId(order.id);
+    const ticketNumber = order.ticket_number || order.order_number;
 
     try {
       const { error } = await supabase
@@ -151,7 +180,7 @@ export default function OrdersReservationsManager({
 
       showToast({
         title: "Order Removed",
-        message: `Ticket #${order.order_number} has been deleted.`,
+        message: `Ticket #${ticketNumber} has been deleted.`,
         type: "info",
         duration: 2600,
       });
@@ -249,11 +278,9 @@ export default function OrdersReservationsManager({
 
   return (
     <div className="orders-reservations-manager space-y-6">
-
       {/* SECTION SWITCHER */}
       <div className="orders-section-switcher flex flex-wrap items-center justify-between gap-4 rounded-2xl p-4 shadow-sm sm:p-5">
         <div className="flex flex-wrap items-center gap-2.5">
-
           <button
             type="button"
             onClick={() => setSection("orders")}
@@ -299,7 +326,6 @@ export default function OrdersReservationsManager({
       {/* LIVE BARISTA ORDERS */}
       {section === "orders" && (
         <div className="space-y-5">
-
           <div className="orders-filter-panel flex flex-wrap items-center gap-2 rounded-2xl p-3">
             {[
               { id: "active", label: `Active Queue (${activeOrderCount})` },
@@ -331,8 +357,8 @@ export default function OrdersReservationsManager({
               </p>
 
               <p className="mt-1.5 text-sm text-[#7A5036]">
-                Customer orders placed from the public Menu Cart appear here
-                immediately with inventory already deducted.
+                Customer orders placed from the public Menu Cart appear here and
+                automatically deduct linked recipe ingredients once completed.
               </p>
             </div>
           ) : (
@@ -344,6 +370,7 @@ export default function OrdersReservationsManager({
 
                 const lineItems = order.order_items || [];
                 const isBusy = busyId === order.id;
+                const ticketNumber = order.ticket_number || order.order_number;
 
                 return (
                   <article
@@ -351,13 +378,12 @@ export default function OrdersReservationsManager({
                     className="order-ticket-card flex flex-col justify-between rounded-2xl p-6 shadow-sm"
                   >
                     <div>
-
                       {/* TICKET HEADER */}
                       <div className="flex items-start justify-between gap-3 border-b border-[#D0D5DA]/70 pb-4">
                         <div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
                             <span className="font-editorial tabular-prices text-2xl font-bold text-[#0F5278]">
-                              #{order.order_number}
+                              Ticket #{ticketNumber}
                             </span>
 
                             <span className="inline-flex items-center gap-1 rounded-full border border-[#D0D5DA] bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-[#2B1608]">
@@ -400,7 +426,7 @@ export default function OrdersReservationsManager({
                             </span>
 
                             <span className="tabular-prices font-semibold text-[#7A5036]">
-                              $
+                              ₱
                               {(
                                 Number(line.unit_price) *
                                 Number(line.quantity)
@@ -429,12 +455,11 @@ export default function OrdersReservationsManager({
                         </span>
 
                         <span className="font-editorial tabular-prices text-xl font-bold text-[#2B1608]">
-                          ${Number(order.total_amount).toFixed(2)}
+                          ₱{Number(order.total_amount).toFixed(2)}
                         </span>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2">
-
                         {order.status === "pending" && (
                           <button
                             type="button"
@@ -496,7 +521,7 @@ export default function OrdersReservationsManager({
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleDeleteOrder(order)}
-                              aria-label={`Delete order #${order.order_number}`}
+                              aria-label={`Delete ticket #${ticketNumber}`}
                               className="admin-delete-action rounded-lg p-1.5"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -516,7 +541,6 @@ export default function OrdersReservationsManager({
       {/* TABLE RESERVATIONS */}
       {section === "reservations" && (
         <div className="space-y-5">
-
           <div className="reservations-filter-panel flex flex-wrap items-center gap-2 rounded-2xl p-3">
             {[
               { id: "all", label: `All (${reservations.length})` },
@@ -566,7 +590,6 @@ export default function OrdersReservationsManager({
                     className="reservation-card flex flex-col justify-between gap-4 rounded-2xl p-6 shadow-sm lg:flex-row lg:items-center"
                   >
                     <div className="space-y-2">
-
                       <div className="flex flex-wrap items-center gap-2.5">
                         <h3 className="font-editorial text-2xl font-semibold text-[#2B1608]">
                           {res.full_name}
@@ -589,10 +612,13 @@ export default function OrdersReservationsManager({
                           {Number(res.party_size) === 1 ? "Guest" : "Guests"}
                         </span>
 
-                        <span className="inline-flex items-center gap-1.5 text-[#7A5036]">
-                          <MapPin className="h-3.5 w-3.5 text-[#A36A42]" />
-                          {res.seating_preference}
-                        </span>
+                        {res.seating_preference &&
+                          res.seating_preference !== "Any Available" && (
+                            <span className="inline-flex items-center gap-1.5 text-[#7A5036]">
+                              <MapPin className="h-3.5 w-3.5 text-[#A36A42]" />
+                              {res.seating_preference}
+                            </span>
+                          )}
                       </div>
 
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-[#7A5036]">
@@ -616,7 +642,6 @@ export default function OrdersReservationsManager({
 
                     {/* RESERVATION ACTIONS */}
                     <div className="flex flex-wrap items-center gap-2 lg:shrink-0">
-
                       {res.status !== "confirmed" && (
                         <button
                           type="button"

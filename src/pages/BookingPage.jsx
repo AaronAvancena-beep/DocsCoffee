@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useRef } from "react";
 import {
   CalendarDays,
@@ -36,37 +35,6 @@ import "./BookingPage.css";
 const RESERVATION_COOLDOWN_KEY = "create_reservation";
 const RESERVATION_COOLDOWN_SECONDS = 15;
 
-const SEATING_ZONES = [
-  {
-    id: "Sunlit Window Banquette",
-    title: "Sunlit Window Banquette",
-    capacity: "1 – 4 Guests",
-    description:
-      "Quiet morning light overlooking the street—ideal for reading, journaling, or unhurried conversation.",
-  },
-  {
-    id: "Pour-Over Tasting Bar",
-    title: "Pour-Over Tasting Bar",
-    capacity: "1 – 2 Guests",
-    description:
-      "Front-row counter seating beside our ceramic V60 station with guided single-origin tasting notes.",
-  },
-  {
-    id: "Dispensary Study Table",
-    title: "Dispensary Study Table",
-    capacity: "2 – 6 Guests",
-    description:
-      "Spacious solid-oak communal table with discreet power access and soft acoustic dampening.",
-  },
-  {
-    id: "Garden Courtyard Patio",
-    title: "Garden Courtyard Patio",
-    capacity: "1 – 4 Guests",
-    description:
-      "Shaded open-air seating surrounded by potted botanicals and fresh morning air.",
-  },
-];
-
 const TIME_SLOTS = [
   "07:30 AM",
   "08:30 AM",
@@ -94,10 +62,8 @@ export default function BookingPage({ onNavigate }) {
   const [phone, setPhone] = useState("");
   const [date, setDate] = useState(todayStr);
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[2]);
-  const [partySize, setPartySize] = useState(2);
-  const [seatingPreference, setSeatingPreference] = useState(
-    SEATING_ZONES[0].id
-  );
+  const [partySizeOption, setPartySizeOption] = useState("2");
+  const [customPartySize, setCustomPartySize] = useState("");
   const [notes, setNotes] = useState("");
   const [honeypot, setHoneypot] = useState("");
 
@@ -149,9 +115,7 @@ export default function BookingPage({ onNavigate }) {
     const cleanEmail = sanitizeText(email, { maxLength: 120 }).toLowerCase();
     const cleanPhone = sanitizeText(phone, { maxLength: 25 });
     const cleanNotes = sanitizeText(notes, { maxLength: 300 });
-    const cleanSeating = sanitizeText(seatingPreference, { maxLength: 60 });
     const cleanSlot = sanitizeText(timeSlot, { maxLength: 30 });
-    const numericParty = Number(partySize);
 
     if (cleanName.length < 2) {
       setFormError("Please enter your full name (2–80 characters).");
@@ -173,12 +137,22 @@ export default function BookingPage({ onNavigate }) {
       return;
     }
 
+    if (partySizeOption === "custom" && customPartySize.trim() === "") {
+      setFormError("Please enter your custom number of guests.");
+      return;
+    }
+
+    const numericParty =
+      partySizeOption === "custom"
+        ? Number(customPartySize)
+        : Number(partySizeOption);
+
     if (
-      Number.isNaN(numericParty) ||
+      !Number.isInteger(numericParty) ||
       numericParty < 1 ||
       numericParty > 20
     ) {
-      setFormError("Party size must be between 1 and 20 guests.");
+      setFormError("Party size must be a whole number between 1 and 20 guests.");
       return;
     }
 
@@ -200,7 +174,7 @@ export default function BookingPage({ onNavigate }) {
         date,
         time_slot: cleanSlot,
         party_size: numericParty,
-        seating_preference: cleanSeating,
+        seating_preference: "Any Available",
         notes: cleanNotes,
         status: "pending",
       };
@@ -250,9 +224,10 @@ export default function BookingPage({ onNavigate }) {
 
     const summary = [
       `Doc’s Coffee — Table Reservation Request`,
-      `Guest: ${confirmedBooking.full_name} (${confirmedBooking.party_size} Guests)`,
+      `Guest: ${confirmedBooking.full_name} (${confirmedBooking.party_size} ${
+        confirmedBooking.party_size === 1 ? "Guest" : "Guests"
+      })`,
       `Date & Time: ${confirmedBooking.date} at ${confirmedBooking.time_slot}`,
-      `Seating Zone: ${confirmedBooking.seating_preference}`,
       `Status: Pending Host Confirmation`,
     ].join("\n");
 
@@ -297,12 +272,12 @@ export default function BookingPage({ onNavigate }) {
 
             <p>
               Planning a coffee date, a quiet afternoon, or a get-together?
-              Let us know when you're coming and where you'd like to sit.
+              Let us know when you're coming and how many guests are joining.
             </p>
 
             <div className="booking-hero-note">
               <CalendarDays size={17} />
-              <span>Choose your date, time, and preferred seating.</span>
+              <span>Choose your date, arrival time, and party size.</span>
             </div>
           </div>
 
@@ -363,9 +338,7 @@ export default function BookingPage({ onNavigate }) {
                 </div>
 
                 <div className="confirmation-message">
-                  <h3>
-                    Thank you, {confirmedBooking.full_name}!
-                  </h3>
+                  <h3>Thank you, {confirmedBooking.full_name}!</h3>
                   <p>
                     Your table request has been sent. Your reservation is
                     currently pending host confirmation.
@@ -397,14 +370,6 @@ export default function BookingPage({ onNavigate }) {
                       {confirmedBooking.party_size}{" "}
                       {confirmedBooking.party_size === 1 ? "Guest" : "Guests"}
                     </dd>
-                  </div>
-
-                  <div className="confirmation-detail full-detail">
-                    <dt>
-                      <MapPin size={15} />
-                      Preferred Seating Zone
-                    </dt>
-                    <dd>{confirmedBooking.seating_preference}</dd>
                   </div>
 
                   {confirmedBooking.notes && (
@@ -451,10 +416,7 @@ export default function BookingPage({ onNavigate }) {
                 className="booking-form"
               >
                 {/* HONEYPOT */}
-                <div
-                  aria-hidden="true"
-                  className="booking-honeypot"
-                >
+                <div aria-hidden="true" className="booking-honeypot">
                   <label htmlFor="booking-website-url">Website</label>
                   <input
                     id="booking-website-url"
@@ -472,10 +434,8 @@ export default function BookingPage({ onNavigate }) {
                     <span className="booking-section-label">
                       Let's Get You Settled
                     </span>
-                    <h2>Guest & Seating Details</h2>
-                    <p>
-                      Fill in the details below to request your table.
-                    </p>
+                    <h2>Guest & Reservation Details</h2>
+                    <p>Fill in the details below to request your table.</p>
                   </div>
 
                   <div className="booking-form-heading-icon">
@@ -514,17 +474,34 @@ export default function BookingPage({ onNavigate }) {
                       </label>
                       <select
                         id="res-party"
-                        value={partySize}
-                        onChange={(e) =>
-                          setPartySize(Number(e.target.value))
-                        }
+                        value={partySizeOption}
+                        onChange={(e) => setPartySizeOption(e.target.value)}
                       >
                         {[1, 2, 3, 4, 5, 6, 8].map((count) => (
-                          <option key={count} value={count}>
+                          <option key={count} value={String(count)}>
                             {count} {count === 1 ? "Guest" : "Guests"}
                           </option>
                         ))}
+                        <option value="custom">
+                          Custom number of guests...
+                        </option>
                       </select>
+
+                      {partySizeOption === "custom" && (
+                        <input
+                          id="res-party-custom"
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={20}
+                          step={1}
+                          value={customPartySize}
+                          onChange={(e) => setCustomPartySize(e.target.value)}
+                          placeholder="Enter number of guests (1–20)"
+                          aria-label="Custom number of guests"
+                          style={{ marginTop: "0.625rem" }}
+                        />
+                      )}
                     </div>
                   </div>
 
@@ -550,56 +527,6 @@ export default function BookingPage({ onNavigate }) {
                             aria-pressed={active}
                           >
                             {slot}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* SEATING */}
-                  <div className="booking-field-section">
-                    <div className="booking-field-title">
-                      <MapPin size={17} />
-                      Seating Preference *
-                    </div>
-
-                    <div className="booking-seating-grid">
-                      {SEATING_ZONES.map((zone, index) => {
-                        const active = seatingPreference === zone.id;
-
-                        return (
-                          <button
-                            key={zone.id}
-                            type="button"
-                            onClick={() => setSeatingPreference(zone.id)}
-                            className={`booking-seating-card seating-card-${index + 1} ${
-                              active ? "active" : ""
-                            }`}
-                            aria-pressed={active}
-                          >
-                            <div className="seating-card-top">
-                              <span className="seating-card-number">
-                                0{index + 1}
-                              </span>
-
-                              <span className="seating-capacity">
-                                {zone.capacity}
-                              </span>
-                            </div>
-
-                            <h3>{zone.title}</h3>
-                            <p>{zone.description}</p>
-
-                            <span className="seating-select-indicator">
-                              {active ? (
-                                <>
-                                  <CheckCircle2 size={16} />
-                                  Selected
-                                </>
-                              ) : (
-                                "Choose this seat"
-                              )}
-                            </span>
                           </button>
                         );
                       })}
@@ -697,8 +624,8 @@ export default function BookingPage({ onNavigate }) {
                   </button>
 
                   <p className="booking-form-disclaimer">
-                    Your request will be marked as pending until confirmed
-                    by the café.
+                    Your request will be marked as pending until confirmed by
+                    the café.
                   </p>
                 </div>
               </form>
@@ -711,9 +638,7 @@ export default function BookingPage({ onNavigate }) {
             <section className="booking-info-card">
               <div className="booking-info-card-heading">
                 <div>
-                  <span className="booking-section-label">
-                    Come Visit Us
-                  </span>
+                  <span className="booking-section-label">Come Visit Us</span>
                   <h2>Hours & Location</h2>
                 </div>
 
@@ -769,9 +694,7 @@ export default function BookingPage({ onNavigate }) {
                 More Than Just a Coffee Date
               </span>
 
-              <h3>
-                Planning a gathering?
-              </h3>
+              <h3>Planning a gathering?</h3>
 
               <p>
                 Take a look at our available products and services for your
