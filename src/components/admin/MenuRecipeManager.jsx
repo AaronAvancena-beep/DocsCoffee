@@ -1,3 +1,4 @@
+
 import React, { useState, useMemo } from "react";
 import {
   Plus,
@@ -12,15 +13,28 @@ import {
   AlertTriangle,
   CheckCircle2,
   Tag,
+  Tags,
+  FolderPlus,
+  AlertCircle,
+  ShieldAlert,
+  Coffee,
+  Package,
+  Croissant,
 } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 import { useToast } from "../../context/ToastContext";
+import { sanitizeText, getSafeErrorMessage } from "../../utils/security";
+import "./MenuRecipeManager.css";
 
-const DEFAULT_CATEGORIES = [
-  "Signature Espresso",
-  "Hand-Poured Single Origins",
-  "Cold Brews & Botanicals",
-  "Artisanal Pastries & Brunch",
+const FALLBACK_CATEGORIES = [
+  "Espresso",
+  "Matcha Series",
+  "Frappuccino",
+  "Non Coffee Frappe",
+  "Add Ons",
+  "Appetizers",
+  "Main Course",
+  "Refreshers",
 ];
 
 const PRESET_TAGS = [
@@ -32,65 +46,263 @@ const PRESET_TAGS = [
   "House Baked",
 ];
 
+const PRESET_ALLERGENS = [
+  "Dairy",
+  "Gluten",
+  "Tree Nuts",
+  "Peanuts",
+  "Soy",
+  "Eggs",
+  "Fish",
+  "Shellfish",
+  "Sesame",
+];
+
 export default function MenuRecipeManager({
-  menuItems,
-  inventoryItems,
+  menuItems = [],
+  menuCategories = [],
+  inventoryItems = [],
   onRefresh,
 }) {
   const { showToast } = useToast();
 
-  // Filter & Search
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [busyId, setBusyId] = useState(null);
 
-  // Add / Edit Modal State
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [savingCategory, setSavingCategory] = useState(false);
+  const [deletingCategoryKey, setDeletingCategoryKey] = useState(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
   const [saving, setSaving] = useState(false);
 
-  // Form Fields
   const [name, setName] = useState("");
-  const [category, setCategory] = useState(DEFAULT_CATEGORIES[0]);
+  const [category, setCategory] = useState(FALLBACK_CATEGORIES[0]);
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
   const [tags, setTags] = useState([]);
   const [customTag, setCustomTag] = useState("");
+  const [allergens, setAllergens] = useState([]);
+  const [customAllergen, setCustomAllergen] = useState("");
   const [isAvailable, setIsAvailable] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
-
-  // Recipe Builder Rows: [{ inventory_item_id, quantity_required }]
   const [recipeRows, setRecipeRows] = useState([]);
 
-  const availableCategories = useMemo(() => {
-    const set = new Set(DEFAULT_CATEGORIES);
-    menuItems.forEach((item) => {
-      if (item.category) set.add(item.category);
+  const categoryList = useMemo(() => {
+    const map = new Map();
+
+    menuCategories.forEach((cat) => {
+      const clean = (cat.name || "").trim();
+      if (clean) {
+        map.set(clean.toLowerCase(), { id: cat.id, name: clean });
+      }
     });
-    return Array.from(set);
+
+    menuItems.forEach((item) => {
+      const clean = (item.category || "").trim();
+      if (clean && !map.has(clean.toLowerCase())) {
+        map.set(clean.toLowerCase(), { id: null, name: clean });
+      }
+    });
+
+    if (map.size === 0) {
+      FALLBACK_CATEGORIES.forEach((fallback) => {
+        map.set(fallback.toLowerCase(), { id: null, name: fallback });
+      });
+    }
+
+    return Array.from(map.values());
+  }, [menuCategories, menuItems]);
+
+  const itemCountByCategory = useMemo(() => {
+    const counts = {};
+
+    menuItems.forEach((item) => {
+      const key = (item.category || "Uncategorized").trim();
+      counts[key] = (counts[key] || 0) + 1;
+    });
+
+    return counts;
   }, [menuItems]);
 
+  // FIX: These values were used in the JSX but were never declared.
+  const availableCount = useMemo(
+    () => menuItems.filter((item) => item.is_available).length,
+    [menuItems]
+  );
+
+  const featuredCount = useMemo(
+    () => menuItems.filter((item) => item.is_featured).length,
+    [menuItems]
+  );
+
+  const recipeCount = useMemo(
+    () =>
+      menuItems.filter(
+        (item) =>
+          Array.isArray(item.menu_item_recipes) &&
+          item.menu_item_recipes.length > 0
+      ).length,
+    [menuItems]
+  );
+
   const filteredMenu = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+
     return menuItems.filter((item) => {
+      const itemAllergens = Array.isArray(item.allergens)
+        ? item.allergens
+        : [];
+
       const matchesSearch =
-        item.name.toLowerCase().includes(searchTerm.trim().toLowerCase()) ||
-        (item.description || "")
-          .toLowerCase()
-          .includes(searchTerm.trim().toLowerCase());
+        !q ||
+        (item.name || "").toLowerCase().includes(q) ||
+        (item.description || "").toLowerCase().includes(q) ||
+        itemAllergens.some((a) => String(a).toLowerCase().includes(q));
+
       const matchesCategory =
         categoryFilter === "all" || item.category === categoryFilter;
+
       return matchesSearch && matchesCategory;
     });
   }, [menuItems, searchTerm, categoryFilter]);
 
+  const handleAddCategory = async (e) => {
+    e.preventDefault();
+    if (!supabase || savingCategory) return;
+
+    const cleanName = sanitizeText(newCategoryName, { maxLength: 50 });
+
+    if (cleanName.length < 2) {
+      showToast({
+        title: "Invalid Category Name",
+        message: "Category name must be between 2 and 50 characters.",
+        type: "error",
+      });
+      return;
+    }
+
+    const alreadyExists = categoryList.some(
+      (c) => c.name.toLowerCase() === cleanName.toLowerCase()
+    );
+
+    if (alreadyExists) {
+      showToast({
+        title: "Category Already Exists",
+        message: `"${cleanName}" is already in your menu categories.`,
+        type: "info",
+      });
+      return;
+    }
+
+    setSavingCategory(true);
+
+    try {
+      const { error } = await supabase.from("menu_categories").insert([
+        {
+          name: cleanName,
+          sort_order: menuCategories.length + 1,
+        },
+      ]);
+
+      if (error) throw error;
+
+      setNewCategoryName("");
+
+      if (modalOpen) {
+        setCategory(cleanName);
+      }
+
+      showToast({
+        title: "Category Added",
+        message: `"${cleanName}" is now available for menu items.`,
+        type: "success",
+      });
+
+      await onRefresh?.();
+    } catch (err) {
+      showToast({
+        title: "Failed to Add Category",
+        message: getSafeErrorMessage(
+          err,
+          "Unable to add category. Ensure the menu_categories table exists in Supabase."
+        ),
+        type: "error",
+      });
+    } finally {
+      setSavingCategory(false);
+    }
+  };
+
+  const handleDeleteCategory = async (catObj) => {
+    if (!supabase || deletingCategoryKey) return;
+
+    const key = catObj.id || catObj.name;
+    setDeletingCategoryKey(key);
+
+    try {
+      const assignedCount = itemCountByCategory[catObj.name] || 0;
+
+      if (assignedCount > 0) {
+        const { error: reassignErr } = await supabase
+          .from("menu_items")
+          .update({ category: "Uncategorized" })
+          .eq("category", catObj.name);
+
+        if (reassignErr) throw reassignErr;
+      }
+
+      if (catObj.id) {
+        const { error: delErr } = await supabase
+          .from("menu_categories")
+          .delete()
+          .eq("id", catObj.id);
+
+        if (delErr) throw delErr;
+      }
+
+      if (categoryFilter === catObj.name) {
+        setCategoryFilter("all");
+      }
+
+      if (category === catObj.name) {
+        setCategory("Uncategorized");
+      }
+
+      showToast({
+        title: "Category Deleted",
+        message:
+          assignedCount > 0
+            ? `Removed "${catObj.name}" and moved ${assignedCount} item(s) to Uncategorized.`
+            : `Removed "${catObj.name}" from menu categories.`,
+        type: "info",
+      });
+
+      await onRefresh?.();
+    } catch (err) {
+      showToast({
+        title: "Delete Failed",
+        message: getSafeErrorMessage(err, "Unable to delete menu category."),
+        type: "error",
+      });
+    } finally {
+      setDeletingCategoryKey(null);
+    }
+  };
+
   const openCreateModal = () => {
     setEditingItem(null);
     setName("");
-    setCategory(DEFAULT_CATEGORIES[0]);
+    setCategory(categoryList[0]?.name || "Uncategorized");
     setPrice("");
     setDescription("");
     setTags([]);
     setCustomTag("");
+    setAllergens([]);
+    setCustomAllergen("");
     setIsAvailable(true);
     setIsFeatured(false);
     setRecipeRows([]);
@@ -100,18 +312,22 @@ export default function MenuRecipeManager({
   const openEditModal = (item) => {
     setEditingItem(item);
     setName(item.name);
-    setCategory(item.category || DEFAULT_CATEGORIES[0]);
+    setCategory(item.category || categoryList[0]?.name || "Uncategorized");
     setPrice(String(item.price));
     setDescription(item.description || "");
     setTags(Array.isArray(item.tags) ? [...item.tags] : []);
     setCustomTag("");
+    setAllergens(Array.isArray(item.allergens) ? [...item.allergens] : []);
+    setCustomAllergen("");
     setIsAvailable(Boolean(item.is_available));
     setIsFeatured(Boolean(item.is_featured));
 
     const existingRecipes = (item.menu_item_recipes || []).map((r) => ({
-      inventory_item_id: r.inventory_item_id || r.inventory_items?.id || "",
+      inventory_item_id:
+        r.inventory_item_id || r.inventory_items?.id || "",
       quantity_required: String(r.quantity_required),
     }));
+
     setRecipeRows(existingRecipes);
     setModalOpen(true);
   };
@@ -119,38 +335,66 @@ export default function MenuRecipeManager({
   const toggleTag = (tagLabel) => {
     setTags((prev) =>
       prev.includes(tagLabel)
-        ? prev.filter((t) => t !== tagLabel)
+        ? prev.filter((tag) => tag !== tagLabel)
         : [...prev, tagLabel]
     );
   };
 
   const handleAddCustomTag = () => {
-    const clean = customTag.trim();
+    const clean = sanitizeText(customTag, { maxLength: 30 });
     if (!clean) return;
+
     if (!tags.includes(clean)) {
       setTags((prev) => [...prev, clean]);
     }
+
     setCustomTag("");
   };
 
-  // Recipe Builder Row Handlers
+  const toggleAllergen = (allergenLabel) => {
+    setAllergens((prev) =>
+      prev.includes(allergenLabel)
+        ? prev.filter((a) => a !== allergenLabel)
+        : [...prev, allergenLabel]
+    );
+  };
+
+  const handleAddCustomAllergen = () => {
+    const clean = sanitizeText(customAllergen, { maxLength: 30 });
+    if (!clean) return;
+
+    const exists = allergens.some(
+      (a) => a.toLowerCase() === clean.toLowerCase()
+    );
+
+    if (!exists) {
+      setAllergens((prev) => [...prev, clean]);
+    }
+
+    setCustomAllergen("");
+  };
+
   const handleAddRecipeRow = () => {
     if (inventoryItems.length === 0) {
       showToast({
         title: "No Inventory Ingredients Yet",
-        message: "Add raw ingredients in Inventory Manager before linking a recipe.",
+        message:
+          "Add raw ingredients in Inventory Manager before linking a recipe.",
         type: "info",
       });
       return;
     }
 
-    const usedIds = new Set(recipeRows.map((r) => r.inventory_item_id));
-    const nextAvailable = inventoryItems.find((inv) => !usedIds.has(inv.id));
+    const usedIds = new Set(recipeRows.map((row) => row.inventory_item_id));
+    const nextAvailable = inventoryItems.find(
+      (inv) => !usedIds.has(inv.id)
+    );
 
     if (!nextAvailable) {
       showToast({
         title: "All Ingredients Linked",
-        message: "Every available inventory ingredient is already in this recipe.",
+        message:
+          "Every available inventory ingredient is already in this recipe.",
         type: "info",
       });
       return;
@@ -158,13 +402,18 @@ export default function MenuRecipeManager({
 
     setRecipeRows((prev) => [
       ...prev,
-      { inventory_item_id: nextAvailable.id, quantity_required: "" },
+      {
+        inventory_item_id: nextAvailable.id,
+        quantity_required: "",
+      },
     ]);
   };
 
   const handleRecipeRowChange = (index, field, value) => {
     setRecipeRows((prev) =>
-      prev.map((row, idx) => (idx === index ? { ...row, [field]: value } : row))
+      prev.map((row, idx) =>
+        idx === index ? { ...row, [field]: value } : row
+      )
     );
   };
 
@@ -172,56 +421,69 @@ export default function MenuRecipeManager({
     setRecipeRows((prev) => prev.filter((_, idx) => idx !== index));
   };
 
-  // Save Menu Item + Sync Recipe Rows
   const handleSaveMenuItem = async (e) => {
     e.preventDefault();
     if (!supabase || saving) return;
 
-    const cleanName = name.trim();
+    const cleanName = sanitizeText(name, { maxLength: 80 });
+    const cleanCategory =
+      sanitizeText(category, { maxLength: 50 }) || "Uncategorized";
+    const cleanDescription = sanitizeText(description, { maxLength: 300 });
     const numericPrice = Number(price);
 
-    if (!cleanName) {
+    if (cleanName.length < 2) {
       showToast({
         title: "Item Name Required",
-        message: "Enter the name of the drink or pastry.",
+        message:
+          "Enter the name of the drink or pastry (at least 2 characters).",
         type: "error",
       });
       return;
     }
 
-    if (Number.isNaN(numericPrice) || numericPrice < 0) {
+    if (price === "" || Number.isNaN(numericPrice) || numericPrice < 0) {
       showToast({
         title: "Invalid Price",
-        message: "Enter a valid non-negative price.",
+        message: "Enter a valid non-negative price in ₱.",
         type: "error",
       });
       return;
     }
 
-    // Validate recipe rows
     const validRecipes = [];
     const seenInvIds = new Set();
 
     for (const row of recipeRows) {
       if (!row.inventory_item_id) continue;
+
       const qty = Number(row.quantity_required);
-      if (Number.isNaN(qty) || qty <= 0) {
+
+      if (
+        row.quantity_required === "" ||
+        Number.isNaN(qty) ||
+        qty <= 0
+      ) {
         showToast({
           title: "Invalid Recipe Quantity",
-          message: "Each linked ingredient must require a quantity greater than 0.",
+          message:
+            "Each linked ingredient must require a quantity greater than 0.",
           type: "error",
         });
         return;
       }
+
       if (seenInvIds.has(row.inventory_item_id)) {
         showToast({
           title: "Duplicate Recipe Ingredient",
-          message: "Combine duplicate ingredients into a single recipe row.",
+          message:
+            "Combine duplicate ingredients into a single recipe row.",
           type: "error",
         });
         return;
       }
+
       seenInvIds.add(row.inventory_item_id);
+
       validRecipes.push({
         inventory_item_id: row.inventory_item_id,
         quantity_required: qty,
@@ -229,15 +491,17 @@ export default function MenuRecipeManager({
     }
 
     setSaving(true);
+
     try {
       let targetMenuId = editingItem?.id;
 
       const menuPayload = {
         name: cleanName,
-        category: category.trim() || DEFAULT_CATEGORIES[0],
+        category: cleanCategory,
         price: numericPrice,
-        description: description.trim(),
+        description: cleanDescription,
         tags,
+        allergens,
         is_available: isAvailable,
         is_featured: isFeatured,
       };
@@ -260,7 +524,6 @@ export default function MenuRecipeManager({
         targetMenuId = inserted.id;
       }
 
-      // Replace recipe links cleanly for targetMenuId
       const { error: delRecipeErr } = await supabase
         .from("menu_item_recipes")
         .delete()
@@ -269,10 +532,10 @@ export default function MenuRecipeManager({
       if (delRecipeErr) throw delRecipeErr;
 
       if (validRecipes.length > 0) {
-        const rowsToInsert = validRecipes.map((r) => ({
+        const rowsToInsert = validRecipes.map((row) => ({
           menu_item_id: targetMenuId,
-          inventory_item_id: r.inventory_item_id,
-          quantity_required: r.quantity_required,
+          inventory_item_id: row.inventory_item_id,
+          quantity_required: row.quantity_required,
         }));
 
         const { error: insRecipeErr } = await supabase
@@ -291,12 +554,11 @@ export default function MenuRecipeManager({
       });
 
       setModalOpen(false);
-      await onRefresh();
+      await onRefresh?.();
     } catch (err) {
-      console.error("[Doc’s Coffee] Save menu item failed:", err);
       showToast({
         title: "Save Failed",
-        message: err.message,
+        message: getSafeErrorMessage(err, "Unable to save menu item."),
         type: "error",
       });
     } finally {
@@ -304,12 +566,14 @@ export default function MenuRecipeManager({
     }
   };
 
-  // Quick Toggle Availability
   const handleToggleAvailable = async (item) => {
     if (!supabase || busyId) return;
+
     setBusyId(item.id);
+
     try {
       const nextState = !item.is_available;
+
       const { error } = await supabase
         .from("menu_items")
         .update({ is_available: nextState })
@@ -319,43 +583,63 @@ export default function MenuRecipeManager({
 
       showToast({
         title: nextState ? "Marked Available" : "Marked Sold Out",
-        message: `${item.name} is now ${nextState ? "orderable" : "hidden from ordering"}.`,
+        message: `${item.name} is now ${
+          nextState ? "orderable" : "hidden from ordering"
+        }.`,
         type: "info",
         duration: 2600,
       });
 
-      await onRefresh();
+      await onRefresh?.();
     } catch (err) {
-      showToast({ title: "Toggle Failed", message: err.message, type: "error" });
+      showToast({
+        title: "Toggle Failed",
+        message: getSafeErrorMessage(err, "Unable to update availability."),
+        type: "error",
+      });
     } finally {
       setBusyId(null);
     }
   };
 
-  // Quick Toggle Featured
   const handleToggleFeatured = async (item) => {
     if (!supabase || busyId) return;
+
     setBusyId(item.id);
+
     try {
       const nextState = !item.is_featured;
+
       const { error } = await supabase
         .from("menu_items")
         .update({ is_featured: nextState })
         .eq("id", item.id);
 
       if (error) throw error;
-      await onRefresh();
+
+      await onRefresh?.();
     } catch (err) {
-      showToast({ title: "Update Failed", message: err.message, type: "error" });
+      showToast({
+        title: "Update Failed",
+        message: getSafeErrorMessage(err, "Unable to update featured status."),
+        type: "error",
+      });
     } finally {
       setBusyId(null);
     }
   };
 
-  // Delete Menu Item
   const handleDeleteItem = async (item) => {
     if (!supabase || busyId) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to delete "${item.name}"?`
+    );
+
+    if (!confirmed) return;
+
     setBusyId(item.id);
+
     try {
       const { error } = await supabase
         .from("menu_items")
@@ -370,27 +654,122 @@ export default function MenuRecipeManager({
         type: "info",
       });
 
-      await onRefresh();
+      await onRefresh?.();
     } catch (err) {
-      showToast({ title: "Delete Failed", message: err.message, type: "error" });
+      showToast({
+        title: "Delete Failed",
+        message: getSafeErrorMessage(err, "Unable to delete menu item."),
+        type: "error",
+      });
     } finally {
       setBusyId(null);
     }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Toolbar */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-5 shadow-2xs lg:flex-row lg:items-center">
-        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-          <div className="relative flex-1 sm:max-w-xs">
-            <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#426680]" />
+    <main className="menu-manager">
+      <div className="menu-decoration menu-beans-top" aria-hidden="true">
+        <img src="/coffeebean1.png" alt="" />
+      </div>
+
+      <div className="menu-decoration menu-beans-bottom" aria-hidden="true">
+        <img src="/coffeebean2.png" alt="" />
+      </div>
+
+      <div className="menu-decoration menu-pastry-decoration" aria-hidden="true">
+        🥐
+      </div>
+
+      <section className="menu-heading">
+        <div className="menu-heading-copy">
+          <span className="menu-eyebrow">
+            <Coffee size={15} />
+            DOC'S COFFEE & KITCHEN
+          </span>
+
+          <h1>Menu & Recipe Studio</h1>
+
+          <p>
+            Manage your café selections, curate featured favorites, and
+            connect every serving to your ingredient inventory.
+          </p>
+        </div>
+
+        <div className="menu-heading-art" aria-hidden="true">
+          <div className="menu-art-circle">
+            <Coffee size={54} strokeWidth={1.2} />
+          </div>
+          <span className="menu-art-sparkle sparkle-one">✦</span>
+          <span className="menu-art-sparkle sparkle-two">✧</span>
+          <span className="menu-art-bean">☕</span>
+        </div>
+      </section>
+
+      <section className="menu-stats">
+        <div className="menu-stat-card stat-total">
+          <div className="menu-stat-icon">
+            <Package size={21} />
+          </div>
+          <div>
+            <span className="menu-stat-label">Total Menu Items</span>
+            <strong>{menuItems.length}</strong>
+            <small>In your café collection</small>
+          </div>
+        </div>
+
+        <div className="menu-stat-card stat-available">
+          <div className="menu-stat-icon">
+            <CheckCircle2 size={21} />
+          </div>
+          <div>
+            <span className="menu-stat-label">Available</span>
+            <strong>{availableCount}</strong>
+            <small>Ready for customer orders</small>
+          </div>
+        </div>
+
+        <div className="menu-stat-card stat-featured">
+          <div className="menu-stat-icon">
+            <Star size={21} />
+          </div>
+          <div>
+            <span className="menu-stat-label">Featured Picks</span>
+            <strong>{featuredCount}</strong>
+            <small>Highlighted selections</small>
+          </div>
+        </div>
+
+        <div className="menu-stat-card stat-recipes">
+          <div className="menu-stat-icon">
+            <FlaskConical size={21} />
+          </div>
+          <div>
+            <span className="menu-stat-label">Recipes Linked</span>
+            <strong>{recipeCount}</strong>
+            <small>Connected to inventory</small>
+          </div>
+        </div>
+      </section>
+
+      <section className="menu-toolbar">
+        <div className="menu-toolbar-title">
+          <div className="menu-toolbar-icon">
+            <Croissant size={21} />
+          </div>
+          <div>
+            <h2>Your Café Collection</h2>
+            <p>Browse and manage your drinks and pastries.</p>
+          </div>
+        </div>
+
+        <div className="menu-toolbar-controls">
+          <div className="menu-search">
+            <Search size={17} />
             <input
               type="text"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search drinks or pastries..."
-              className="w-full rounded-full border border-[#D0D5DA] bg-[#F5F6F7] py-2 pr-4 pl-10 text-xs font-medium text-[#2B1608] placeholder:text-[#7A5036]/60 sm:text-sm"
+              placeholder="Search items or allergens..."
             />
           </div>
 
@@ -398,160 +777,210 @@ export default function MenuRecipeManager({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
             aria-label="Filter by menu category"
-            className="rounded-full border border-[#D0D5DA] bg-[#F5F6F7] px-4 py-2 text-xs font-semibold text-[#2B1608] sm:text-sm"
+            className="menu-category-filter"
           >
             <option value="all">All Categories ({menuItems.length})</option>
-            {availableCategories.map((cat) => (
-              <option key={cat} value={cat}>
-                {cat}
+            {categoryList.map((cat) => (
+              <option key={cat.name} value={cat.name}>
+                {cat.name} ({itemCountByCategory[cat.name] || 0})
               </option>
             ))}
           </select>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0F5278] px-5 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] sm:text-sm"
-        >
-          <Plus className="h-4 w-4" />
-          Add Menu Item &amp; Recipe
-        </button>
+        <div className="menu-toolbar-actions">
+          <button
+            type="button"
+            onClick={() => setCategoryModalOpen(true)}
+            className="menu-manage-categories-button"
+          >
+            <Tags size={16} />
+            Manage Categories ({categoryList.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="menu-add-item-button"
+          >
+            <Plus size={17} />
+            Add Menu Item &amp; Recipe
+          </button>
+        </div>
+      </section>
+
+      <div className="menu-results-row">
+        <span>
+          Showing <strong>{filteredMenu.length}</strong> of{" "}
+          <strong>{menuItems.length}</strong> menu items
+        </span>
+
+        {(searchTerm || categoryFilter !== "all") && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm("");
+              setCategoryFilter("all");
+            }}
+          >
+            Clear filters <X size={13} />
+          </button>
+        )}
       </div>
 
-      {/* Menu Cards Grid */}
       {filteredMenu.length === 0 ? (
-        <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-12 text-center">
-          <p className="font-editorial text-2xl font-semibold text-[#2B1608]">
-            No menu items found
-          </p>
-          <p className="mt-1.5 text-sm text-[#7A5036]">
+        <section className="menu-empty-state">
+          <div className="menu-empty-icon">
+            <Coffee size={38} />
+          </div>
+          <h3>No menu items found</h3>
+          <p>
             {menuItems.length === 0
-              ? "Click “Add Menu Item & Recipe” or use the Sample Data Seeder in Overview."
-              : "Try clearing your search or category filter."}
+              ? "Your menu is waiting! Add your first drink or pastry to get started."
+              : "Try another search term or clear your category filter."}
           </p>
-        </div>
+          {menuItems.length === 0 && (
+            <button type="button" onClick={openCreateModal}>
+              <Plus size={16} /> Add Your First Menu Item
+            </button>
+          )}
+        </section>
       ) : (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section className="menu-card-grid">
           {filteredMenu.map((item) => {
             const recipes = item.menu_item_recipes || [];
+            const itemAllergens = Array.isArray(item.allergens)
+              ? item.allergens
+              : [];
+
             const hasDepletedIngredient = recipes.some((r) => {
               const stock = Number(r.inventory_items?.current_stock || 0);
               return stock < Number(r.quantity_required || 0);
             });
-            const effectivelySoldOut = !item.is_available || hasDepletedIngredient;
+
+            const effectivelySoldOut =
+              !item.is_available || hasDepletedIngredient;
 
             return (
-              <article
-                key={item.id}
-                className="flex flex-col justify-between rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs transition-all hover:border-[#426680]"
-              >
-                <div>
-                  {/* Top Row: Category + Price */}
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <span className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
-                        {item.category}
+              <article key={item.id} className="menu-item-card">
+                <div className="menu-item-card-top">
+                  <div>
+                    <span className="menu-item-category">
+                      {item.category || "Uncategorized"}
+                    </span>
+
+                    <div className="menu-item-title-row">
+                      <h3>{item.name}</h3>
+
+                      {item.is_featured && (
+                        <span className="menu-featured-badge">
+                          <Star size={11} fill="currentColor" />
+                          Featured
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <span className="menu-item-price">
+                    ₱{Number(item.price).toFixed(2)}
+                  </span>
+                </div>
+
+                {item.description && (
+                  <p className="menu-item-description">{item.description}</p>
+                )}
+
+                {itemAllergens.length > 0 && (
+                  <div className="menu-allergen-list">
+                    <span className="menu-allergen-label">
+                      <ShieldAlert size={14} />
+                      Contains:
+                    </span>
+
+                    {itemAllergens.map((allergen) => (
+                      <span className="menu-allergen-chip" key={allergen}>
+                        {allergen}
                       </span>
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <h3 className="font-editorial text-2xl font-semibold text-[#2B1608]">
-                          {item.name}
-                        </h3>
-                        {item.is_featured && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#A8CBE0]/75 px-2.5 py-0.5 text-[10px] font-bold text-[#2B1608] uppercase">
-                            <Star className="h-2.5 w-2.5 fill-[#0F5278] text-[#0F5278]" />
-                            Featured
-                          </span>
-                        )}
-                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="menu-recipe-box">
+                  <div className="menu-recipe-heading">
+                    <div>
+                      <FlaskConical size={16} />
+                      <strong>Recipe Breakdown</strong>
                     </div>
 
-                    <span className="tabular-prices rounded-lg border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-1 text-base font-bold text-[#2B1608]">
-                      ${Number(item.price).toFixed(2)}
+                    <span>
+                      {recipes.length}{" "}
+                      {recipes.length === 1 ? "ingredient" : "ingredients"}
                     </span>
                   </div>
 
-                  {/* Description */}
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#7A5036]">
-                    {item.description}
-                  </p>
-
-                  {/* Recipe Bill of Materials Box */}
-                  <div className="mt-4 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] p-3.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-1.5 font-semibold text-[#2B1608]">
-                        <FlaskConical className="h-3.5 w-3.5 text-[#0F5278]" />
-                        Recipe Deduction Per Serving
-                      </span>
-                      <span className="text-[11px] text-[#7A5036]">
-                        {recipes.length}{" "}
-                        {recipes.length === 1 ? "ingredient" : "ingredients"}
+                  {recipes.length === 0 ? (
+                    <div className="menu-no-recipe">
+                      <Package size={16} />
+                      <span>
+                        No ingredients linked. Edit this item to build its
+                        recipe.
                       </span>
                     </div>
+                  ) : (
+                    <div className="menu-recipe-list">
+                      {recipes.map((recipe) => {
+                        const inv = recipe.inventory_items;
+                        const stock = Number(inv?.current_stock || 0);
+                        const required = Number(
+                          recipe.quantity_required || 0
+                        );
+                        const isShort = stock < required;
 
-                    {recipes.length === 0 ? (
-                      <p className="mt-1.5 text-xs text-[#7A5036]">
-                        No ingredients linked yet — click Edit to attach inventory stock.
-                      </p>
-                    ) : (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {recipes.map((r) => {
-                          const inv = r.inventory_items;
-                          const stock = Number(inv?.current_stock || 0);
-                          const req = Number(r.quantity_required || 0);
-                          const isShort = stock < req;
-
-                          return (
-                            <span
-                              key={r.id || `${item.id}-${inv?.id}`}
-                              className={`tabular-prices inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                                isShort
-                                  ? "border border-[#7A5036]/50 bg-[#FFFFFF] text-[#7A5036]"
-                                  : "bg-[#A8CBE0]/65 text-[#2B1608]"
-                              }`}
-                            >
-                              {isShort && (
-                                <AlertTriangle className="h-3 w-3 text-[#7A5036]" />
-                              )}
-                              {req} {inv?.unit || ""} {inv?.name || "Ingredient"}
-                            </span>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
+                        return (
+                          <span
+                            key={
+                              recipe.id ||
+                              `${item.id}-${inv?.id || recipe.inventory_item_id}`
+                            }
+                            className={`menu-ingredient-chip ${
+                              isShort ? "ingredient-short" : ""
+                            }`}
+                          >
+                            {isShort && <AlertTriangle size={12} />}
+                            {required} {inv?.unit || ""}{" "}
+                            {inv?.name || "Ingredient"}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
 
-                {/* Bottom Controls Bar */}
-                <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#D0D5DA] pt-4">
-                  {/* Status Toggle */}
+                <div className="menu-card-footer">
                   <button
                     type="button"
                     disabled={busyId === item.id}
                     onClick={() => handleToggleAvailable(item)}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                      effectivelySoldOut
-                        ? "border border-[#7A5036]/45 bg-[#E2E4E6] text-[#7A5036] hover:border-[#0F5278]"
-                        : "bg-[#A8CBE0]/75 text-[#2B1608] hover:bg-[#A8CBE0]"
+                    className={`menu-availability ${
+                      effectivelySoldOut ? "is-unavailable" : "is-available"
                     }`}
                   >
-                    {effectivelySoldOut ? (
-                      <>
-                        <AlertTriangle className="h-3.5 w-3.5" />
-                        {hasDepletedIngredient && item.is_available
-                          ? "Sold Out (Low Stock)"
-                          : "Marked Sold Out"}
-                      </>
+                    {busyId === item.id ? (
+                      <Loader2 size={14} className="spin" />
+                    ) : effectivelySoldOut ? (
+                      <AlertTriangle size={14} />
                     ) : (
-                      <>
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#0F5278]" />
-                        Available on Menu
-                      </>
+                      <CheckCircle2 size={14} />
                     )}
+
+                    {effectivelySoldOut
+                      ? hasDepletedIngredient && item.is_available
+                        ? "Low Stock"
+                        : "Sold Out"
+                      : "Available"}
                   </button>
 
-                  {/* Action Buttons */}
-                  <div className="flex items-center gap-2">
+                  <div className="menu-card-actions">
                     <button
                       type="button"
                       disabled={busyId === item.id}
@@ -561,22 +990,23 @@ export default function MenuRecipeManager({
                           ? "Remove Featured badge"
                           : "Mark as Featured"
                       }
-                      className={`rounded-lg border p-2 transition-colors ${
-                        item.is_featured
-                          ? "border-[#0F5278] bg-[#A8CBE0]/50 text-[#0F5278]"
-                          : "border-[#D0D5DA] bg-[#FFFFFF] text-[#7A5036] hover:border-[#426680]"
+                      className={`menu-icon-action ${
+                        item.is_featured ? "is-featured" : ""
                       }`}
                     >
-                      <Star className="h-3.5 w-3.5" />
+                      <Star
+                        size={15}
+                        fill={item.is_featured ? "currentColor" : "none"}
+                      />
                     </button>
 
                     <button
                       type="button"
                       onClick={() => openEditModal(item)}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#426680] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#0F5278] transition-colors hover:bg-[#0F5278] hover:text-[#FFFFFF]"
+                      className="menu-edit-button"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
-                      Edit &amp; Recipe
+                      <Pencil size={14} />
+                      Edit Recipe
                     </button>
 
                     <button
@@ -584,144 +1014,216 @@ export default function MenuRecipeManager({
                       disabled={busyId === item.id}
                       onClick={() => handleDeleteItem(item)}
                       aria-label={`Delete ${item.name}`}
-                      className="rounded-lg border border-[#D0D5DA] bg-[#FFFFFF] p-2 text-[#7A5036] transition-colors hover:border-[#7A5036] hover:text-[#2B1608]"
+                      className="menu-icon-action delete-action"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
               </article>
             );
           })}
-        </div>
+        </section>
       )}
 
-      {/* =====================================================================
-          ADD / EDIT MENU ITEM + RECIPE BUILDER MODAL
-      ====================================================================== */}
       {modalOpen && (
         <div
+          className="menu-modal-overlay"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="menu-recipe-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#2B1608]/50 p-4 backdrop-blur-xs"
+          aria-labelledby="menu-modal-title"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !saving) {
+              setModalOpen(false);
+            }
+          }}
         >
-          <div className="my-8 w-full max-w-2xl rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-xl sm:p-8">
-            <div className="flex items-center justify-between border-b border-[#D0D5DA] pb-4">
+          <div className="menu-modal">
+            <div className="menu-modal-header">
               <div>
-                <span className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
-                  Menu &amp; Bill-of-Materials Editor
+                <span className="menu-modal-eyebrow">
+                  <Coffee size={13} /> DOC'S MENU STUDIO
                 </span>
-                <h3
-                  id="menu-recipe-modal-title"
-                  className="font-editorial text-2xl font-semibold text-[#2B1608] sm:text-3xl"
-                >
-                  {editingItem ? `Edit ${editingItem.name}` : "New Menu Item & Recipe"}
-                </h3>
+                <h2 id="menu-modal-title">
+                  {editingItem
+                    ? "Edit Menu Item"
+                    : "Create Something Delicious"}
+                </h2>
+                <p>
+                  Add the details and connect ingredients to your recipe.
+                </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
+                disabled={saving}
+                className="menu-modal-close"
                 aria-label="Close modal"
-                className="rounded-full border border-[#D0D5DA] p-2 text-[#2B1608] hover:border-[#426680]"
               >
-                <X className="h-4 w-4" />
+                <X size={19} />
               </button>
             </div>
 
-            <form onSubmit={handleSaveMenuItem} className="mt-5 space-y-5">
-              {/* Name, Category & Price */}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-12">
-                <div className="sm:col-span-5">
-                  <label className="block text-xs font-semibold text-[#2B1608]">
-                    Item Name *
-                  </label>
+            <form onSubmit={handleSaveMenuItem} className="menu-modal-form">
+              <div className="menu-form-grid">
+                <div className="menu-field menu-field-name">
+                  <label>Item Name *</label>
                   <input
                     type="text"
+                    maxLength={80}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="e.g., Vanilla Bean Oat Latte"
-                    className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
+                    required
                   />
                 </div>
 
-                <div className="sm:col-span-4">
-                  <label className="block text-xs font-semibold text-[#2B1608]">
-                    Category *
-                  </label>
+                <div className="menu-field menu-field-category">
+                  <div className="menu-field-label-row">
+                    <label>Category *</label>
+                    <button
+                      type="button"
+                      onClick={() => setCategoryModalOpen(true)}
+                    >
+                      + Manage
+                    </button>
+                  </div>
+
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-2 text-sm text-[#2B1608]"
                   >
-                    {availableCategories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
+                    {categoryList.map((cat) => (
+                      <option key={cat.name} value={cat.name}>
+                        {cat.name}
                       </option>
                     ))}
+                    <option value="Uncategorized">Uncategorized</option>
                   </select>
                 </div>
 
-                <div className="sm:col-span-3">
-                  <label className="block text-xs font-semibold text-[#2B1608]">
-                    Price (USD) *
-                  </label>
+                <div className="menu-field menu-field-price">
+                  <label>Price (PHP ₱) *</label>
                   <input
                     type="number"
                     min="0"
                     step="0.01"
                     value={price}
                     onChange={(e) => setPrice(e.target.value)}
-                    placeholder="5.75"
-                    className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
+                    placeholder="150.00"
+                    required
                   />
                 </div>
               </div>
 
-              {/* Description / Tasting Notes */}
-              <div>
-                <label className="block text-xs font-semibold text-[#2B1608]">
-                  Tasting Notes &amp; Description
-                </label>
+              <div className="menu-field">
+                <label>Tasting Notes &amp; Description</label>
                 <textarea
                   rows={2}
+                  maxLength={300}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
                   placeholder="Describe origin notes, milk texture, or preparation method..."
-                  className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
                 />
               </div>
 
-              {/* Dietary & Editorial Tags */}
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]">
-                  <Tag className="h-3.5 w-3.5 text-[#0F5278]" />
-                  Dietary &amp; Editorial Badges
+              <div className="menu-allergen-editor">
+                <label className="menu-allergen-editor-title">
+                  <ShieldAlert size={16} />
+                  Allergens (Displayed as Customer Safety Warnings)
                 </label>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {PRESET_TAGS.map((tagLabel) => {
-                    const active = tags.includes(tagLabel);
+
+                <div className="menu-chip-options">
+                  {PRESET_ALLERGENS.map((allergenLabel) => {
+                    const active = allergens.includes(allergenLabel);
+
                     return (
                       <button
-                        key={tagLabel}
+                        key={allergenLabel}
                         type="button"
-                        onClick={() => toggleTag(tagLabel)}
-                        className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
-                          active
-                            ? "bg-[#0F5278] text-[#FFFFFF]"
-                            : "bg-[#A8CBE0]/60 text-[#2B1608] hover:bg-[#A8CBE0]"
-                        }`}
+                        onClick={() => toggleAllergen(allergenLabel)}
+                        className={active ? "selected" : ""}
                       >
-                        {active ? `✓ ${tagLabel}` : `+ ${tagLabel}`}
+                        {active ? "✓" : "+"} {allergenLabel}
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="mt-2.5 flex gap-2">
+                {allergens.filter(
+                  (a) => !PRESET_ALLERGENS.includes(a)
+                ).length > 0 && (
+                  <div className="menu-chip-options custom-allergen-options">
+                    {allergens
+                      .filter((a) => !PRESET_ALLERGENS.includes(a))
+                      .map((custom) => (
+                        <button
+                          key={custom}
+                          type="button"
+                          className="selected"
+                          onClick={() => toggleAllergen(custom)}
+                        >
+                          ✓ {custom} ×
+                        </button>
+                      ))}
+                  </div>
+                )}
+
+                <div className="menu-inline-add">
                   <input
                     type="text"
+                    maxLength={30}
+                    value={customAllergen}
+                    onChange={(e) => setCustomAllergen(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddCustomAllergen();
+                      }
+                    }}
+                    placeholder="Add custom allergen (e.g., Sulfites, Crustaceans)..."
+                  />
+                  <button type="button" onClick={handleAddCustomAllergen}>
+                    Add Allergen
+                  </button>
+                </div>
+              </div>
+
+              <section className="menu-form-section">
+                <div className="menu-form-section-heading">
+                  <span className="menu-form-number">02</span>
+                  <div>
+                    <h3>Dietary & Editorial Tags</h3>
+                    <p>Highlight special qualities of this item.</p>
+                  </div>
+                </div>
+
+                <div className="menu-tag-options">
+                  {PRESET_TAGS.map((tagLabel) => {
+                    const active = tags.includes(tagLabel);
+
+                    return (
+                      <button
+                        key={tagLabel}
+                        type="button"
+                        onClick={() => toggleTag(tagLabel)}
+                        className={`menu-tag-option ${
+                          active ? "tag-selected" : ""
+                        }`}
+                      >
+                        {active ? <Check size={13} /> : <Plus size={13} />}
+                        {tagLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="menu-custom-tag">
+                  <Tag size={16} />
+                  <input
+                    type="text"
+                    maxLength={30}
                     value={customTag}
                     onChange={(e) => setCustomTag(e.target.value)}
                     onKeyDown={(e) => {
@@ -730,83 +1232,113 @@ export default function MenuRecipeManager({
                         handleAddCustomTag();
                       }
                     }}
-                    placeholder="Add custom tag (e.g., Rare Lot)..."
-                    className="flex-1 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-1.5 text-xs text-[#2B1608]"
+                    placeholder="Create a custom tag..."
                   />
-                  <button
-                    type="button"
-                    onClick={handleAddCustomTag}
-                    className="rounded-xl border border-[#426680] bg-[#FFFFFF] px-3.5 py-1.5 text-xs font-semibold text-[#0F5278] hover:bg-[#F5F6F7]"
-                  >
+                  <button type="button" onClick={handleAddCustomTag}>
                     Add Tag
                   </button>
                 </div>
-              </div>
 
-              {/* Availability & Featured Checkboxes */}
-              <div className="flex flex-wrap gap-6 rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-4 py-3 text-xs font-semibold text-[#2B1608]">
-                <label className="inline-flex cursor-pointer items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={isAvailable}
-                    onChange={(e) => setIsAvailable(e.target.checked)}
-                    className="h-4 w-4 accent-[#0F5278]"
-                  />
-                  <span>Available for Customer Ordering</span>
-                </label>
+                {tags.length > 0 && (
+                  <div className="menu-selected-tags">
+                    <span>Selected:</span>
+                    {tags.map((tag) => (
+                      <button
+                        type="button"
+                        key={tag}
+                        onClick={() => toggleTag(tag)}
+                        title={`Remove ${tag}`}
+                      >
+                        {tag} <X size={11} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
 
-                <label className="inline-flex cursor-pointer items-center gap-2">
+              <section className="menu-form-section">
+                <div className="menu-form-section-heading">
+                  <span className="menu-form-number">03</span>
+                  <div>
+                    <h3>Menu Visibility</h3>
+                    <p>Choose how this item appears to customers.</p>
+                  </div>
+                </div>
+
+                <div className="menu-visibility-options">
+                  <label className="menu-toggle-option">
+                    <input
+                      type="checkbox"
+                      checked={isAvailable}
+                      onChange={(e) => setIsAvailable(e.target.checked)}
+                    />
+                    <span className="menu-custom-checkbox">
+                      <Check size={12} />
+                    </span>
+                    <span>
+                      <strong>Available for Ordering</strong>
+                      <small>Customers can order this item.</small>
+                    </span>
+                  </label>
+                </div>
+
+                <label className="menu-featured-toggle">
                   <input
                     type="checkbox"
                     checked={isFeatured}
                     onChange={(e) => setIsFeatured(e.target.checked)}
-                    className="h-4 w-4 accent-[#0F5278]"
                   />
                   <span>Highlight as Featured Selection</span>
                 </label>
-              </div>
+              </section>
 
-              {/* =============================================================
-                  RECIPE BUILDER (Links Inventory Ingredients -> Auto-Deduction)
-              ============================================================== */}
-              <div className="rounded-2xl border border-[#426680] bg-[#F5F6F7] p-4 sm:p-5">
-                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+              <section className="menu-recipe-builder">
+                <div className="menu-recipe-builder-heading">
                   <div>
-                    <h4 className="flex items-center gap-1.5 text-sm font-bold text-[#2B1608]">
-                      <FlaskConical className="h-4 w-4 text-[#0F5278]" />
-                      Recipe Builder (Auto-Deducted on Order)
-                    </h4>
-                    <p className="text-xs text-[#7A5036]">
-                      Specify the exact ingredient quantities consumed per 1 serving sold.
-                    </p>
+                    <h3>Recipe Builder</h3>
+                    <p>Set the ingredient quantities used per serving sold.</p>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleAddRecipeRow}
-                    className="inline-flex items-center gap-1.5 self-start rounded-full bg-[#0F5278] px-3.5 py-1.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] sm:self-auto"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                    Add Ingredient
-                  </button>
+                  <span className="menu-recipe-builder-icon">
+                    <FlaskConical size={23} />
+                  </span>
                 </div>
 
+                <div className="menu-recipe-builder-note">
+                  <FlaskConical size={19} />
+                  <p>
+                    Linked ingredients can be used by your order workflow for
+                    inventory deduction.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleAddRecipeRow}
+                  className="menu-add-ingredient"
+                >
+                  <Plus size={15} />
+                  Add Ingredient
+                </button>
+
                 {recipeRows.length === 0 ? (
-                  <p className="mt-3 rounded-xl border border-dashed border-[#D0D5DA] bg-[#FFFFFF] p-4 text-center text-xs text-[#7A5036]">
-                    No recipe ingredients attached yet. Click <strong>+ Add Ingredient</strong> to link raw inventory stock.
+                  <p className="menu-recipe-empty">
+                    No recipe ingredients attached yet. Click{" "}
+                    <strong>+ Add Ingredient</strong> to link raw inventory
+                    stock.
                   </p>
                 ) : (
-                  <div className="mt-3 space-y-2.5">
+                  <div className="menu-recipe-editor-list">
                     {recipeRows.map((row, idx) => {
                       const selectedInv = inventoryItems.find(
-                        (i) => i.id === row.inventory_item_id
+                        (inv) => inv.id === row.inventory_item_id
                       );
 
                       return (
-                        <div
-                          key={idx}
-                          className="flex flex-col gap-2 rounded-xl border border-[#D0D5DA] bg-[#FFFFFF] p-3 sm:flex-row sm:items-center"
-                        >
+                        <div className="menu-recipe-editor-row" key={idx}>
+                          <span className="menu-recipe-row-number">
+                            {String(idx + 1).padStart(2, "0")}
+                          </span>
+
                           <select
                             value={row.inventory_item_id}
                             onChange={(e) =>
@@ -817,16 +1349,16 @@ export default function MenuRecipeManager({
                               )
                             }
                             aria-label="Select ingredient"
-                            className="flex-1 rounded-lg border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-1.5 text-xs font-semibold text-[#2B1608]"
                           >
                             {inventoryItems.map((inv) => (
                               <option key={inv.id} value={inv.id}>
-                                {inv.name} ({Number(inv.current_stock)} {inv.unit} in stock)
+                                {inv.name} ({Number(inv.current_stock)}{" "}
+                                {inv.unit} in stock)
                               </option>
                             ))}
                           </select>
 
-                          <div className="flex items-center gap-2">
+                          <div className="menu-recipe-quantity">
                             <input
                               type="number"
                               min="0.01"
@@ -840,52 +1372,50 @@ export default function MenuRecipeManager({
                                 )
                               }
                               placeholder="Qty"
-                              className="tabular-prices w-24 rounded-lg border border-[#D0D5DA] bg-[#F5F6F7] px-3 py-1.5 text-xs font-bold text-[#2B1608]"
+                              aria-label="Quantity required"
                             />
-
-                            <span className="min-w-9 text-xs font-semibold text-[#7A5036]">
-                              {selectedInv?.unit || "unit"}
-                            </span>
-
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveRecipeRow(idx)}
-                              aria-label="Remove recipe ingredient"
-                              className="rounded-lg border border-[#D0D5DA] p-1.5 text-[#7A5036] hover:border-[#7A5036] hover:text-[#2B1608]"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                            <span>{selectedInv?.unit || "unit"}</span>
                           </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveRecipeRow(idx)}
+                            aria-label="Remove recipe ingredient"
+                            className="menu-remove-ingredient"
+                          >
+                            <Trash2 size={15} />
+                          </button>
                         </div>
                       );
                     })}
                   </div>
                 )}
-              </div>
+              </section>
 
-              {/* Modal Footer Buttons */}
-              <div className="flex justify-end gap-3 border-t border-[#D0D5DA] pt-4">
+              <div className="menu-modal-footer">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="rounded-full border border-[#D0D5DA] bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#2B1608] hover:border-[#426680]"
+                  disabled={saving}
+                  className="menu-cancel-button"
                 >
                   Cancel
                 </button>
+
                 <button
                   type="submit"
                   disabled={saving}
-                  className="inline-flex items-center gap-2 rounded-full bg-[#0F5278] px-6 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] disabled:opacity-65 sm:text-sm"
+                  className="menu-save-button"
                 >
                   {saving ? (
                     <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Saving Menu &amp; Recipe...
+                      <Loader2 size={16} className="spin" />
+                      Saving...
                     </>
                   ) : (
                     <>
-                      <Check className="h-4 w-4" />
-                      Save Menu Item
+                      <Check size={16} />
+                      {editingItem ? "Save Changes" : "Create Menu Item"}
                     </>
                   )}
                 </button>
@@ -894,6 +1424,94 @@ export default function MenuRecipeManager({
           </div>
         </div>
       )}
-    </div>
+
+      {categoryModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="manage-categories-title"
+          className="menu-category-overlay"
+        >
+          <div className="menu-category-modal">
+            <div className="menu-category-modal-header">
+              <div>
+                <FolderPlus size={21} />
+                <h3 id="manage-categories-title">Menu Categories</h3>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCategoryModalOpen(false)}
+                aria-label="Close categories modal"
+              >
+                <X size={17} />
+              </button>
+            </div>
+
+            <form onSubmit={handleAddCategory} className="menu-category-add">
+              <input
+                type="text"
+                maxLength={50}
+                value={newCategoryName}
+                onChange={(e) => setNewCategoryName(e.target.value)}
+                placeholder="New category (e.g., Matcha & Tea)..."
+              />
+
+              <button type="submit" disabled={savingCategory}>
+                {savingCategory ? (
+                  <Loader2 size={15} className="spin" />
+                ) : (
+                  <Plus size={15} />
+                )}
+                Add
+              </button>
+            </form>
+
+            <div className="menu-category-safety-note">
+              <AlertCircle size={15} />
+              <span>
+                Deleting a category moves any drinks inside it to{" "}
+                <strong>Uncategorized</strong> so no menu items are lost.
+              </span>
+            </div>
+
+            <ul className="menu-category-list">
+              {categoryList.map((cat) => {
+                const count = itemCountByCategory[cat.name] || 0;
+                const isDeleting =
+                  deletingCategoryKey === (cat.id || cat.name);
+
+                return (
+                  <li key={cat.name}>
+                    <div>
+                      <strong>{cat.name}</strong>
+                      <span>
+                        {count} {count === 1 ? "item" : "items"}
+                      </span>
+                    </div>
+
+                    {cat.name !== "Uncategorized" && (
+                      <button
+                        type="button"
+                        disabled={isDeleting}
+                        onClick={() => handleDeleteCategory(cat)}
+                        aria-label={`Delete category ${cat.name}`}
+                      >
+                        {isDeleting ? (
+                          <Loader2 size={14} className="spin" />
+                        ) : (
+                          <Trash2 size={14} />
+                        )}
+                        Delete
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        </div>
+      )}
+    </main>
   );
 }

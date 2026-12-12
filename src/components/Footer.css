@@ -1,0 +1,153 @@
+
+/* =========================================
+   FOOTER BACKGROUND
+========================================= */
+
+.site-footer {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  background-image:
+    linear-gradient(
+      110deg,
+      rgba(243, 241, 236, 0.38),
+      rgba(226, 226, 230, 0.25),
+      rgba(243, 241, 236, 0.38)
+    ),
+    url("/navbar_bg.png");
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  border-top: 1px solid rgba(74, 36, 19, 0.30);
+  color: #2C130B;
+}
+
+.site-footer-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* =========================================
+   SECTION HEADINGS
+========================================= */
+
+.footer-heading-line {
+  background: #214371;
+  border-radius: 999px;
+}
+
+/* =========================================
+   ROASTING BADGE
+========================================= */
+
+.footer-roasting-badge {
+  background: rgba(138, 168, 199, 0.30);
+  border: 1px solid rgba(33, 67, 113, 0.20);
+}
+
+/* =========================================
+   TEXT LINKS
+========================================= */
+
+.footer-text-link,
+.footer-contact-link,
+.footer-bottom-link,
+.footer-staff-link {
+  color: #214371;
+  transition: color 0.2s ease;
+}
+
+.footer-text-link:hover,
+.footer-contact-link:hover,
+.footer-bottom-link:hover,
+.footer-staff-link:hover {
+  color: #184E77;
+}
+
+/* =========================================
+   NFC CARD
+========================================= */
+
+.footer-nfc-card {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(74, 36, 19, 0.20);
+  box-shadow: 0 5px 16px rgba(44, 19, 11, 0.07);
+  backdrop-filter: blur(8px);
+}
+
+.footer-nfc-icon {
+  background: #FFFFFF;
+  color: #214371;
+  border: 1px solid rgba(33, 67, 113, 0.40);
+}
+
+.footer-nfc-button {
+  color: #214371;
+  background: #FFFFFF;
+  border: 1px solid rgba(33, 67, 113, 0.55);
+}
+
+.footer-nfc-button:hover {
+  color: #FFFFFF;
+  background: #214371;
+  border-color: #214371;
+}
+
+/* =========================================
+   QUICK LINKS
+========================================= */
+
+.footer-quick-link {
+  color: #2C130B;
+  background: rgba(255, 255, 255, 0.70);
+  border: 1px solid rgba(74, 36, 19, 0.20);
+}
+
+.footer-quick-link:hover {
+  color: #184E77;
+  background: #FFFFFF;
+  border-color: #597899;
+  transform: translateY(-1px);
+}
+
+/* =========================================
+   BOTTOM FOOTER
+========================================= */
+
+.footer-bottom {
+  border-top: 1px solid rgba(74, 36, 19, 0.24);
+  color: #4A2413;
+}
+
+.footer-bottom-link,
+.footer-staff-link {
+  font-size: 12px;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 767px) {
+  .site-footer {
+    background-position: center;
+  }
+
+  .footer-bottom {
+    gap: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .footer-quick-link,
+  .footer-nfc-button,
+  .footer-text-link,
+  .footer-contact-link,
+  .footer-bottom-link,
+  .footer-staff-link {
+    transition: none;
+  }
+}

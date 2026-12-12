@@ -1,0 +1,318 @@
+
+.orders-reservations-manager {
+  --coffee-dark: #2b1608;
+  --coffee-brown: #7a5036;
+  --coffee-blue: #0f5278;
+  --cream: #f3f1ec;
+  width: 100%;
+  min-width: 0;
+  color: var(--coffee-dark);
+}
+
+/* SECTION SWITCHER */
+.orders-section-switcher {
+  background: linear-gradient(120deg, #fffaf3, #e6eff5);
+  border: 1px solid #c4d5df;
+  box-shadow: 0 5px 18px rgba(33, 67, 113, 0.08);
+}
+
+/* SECTION TABS */
+.admin-section-tab {
+  border: 1px solid #d0d5da;
+  background: #f5f6f7;
+  color: #2b1608;
+}
+
+.admin-section-tab:hover {
+  border-color: #597899;
+  transform: translateY(-1px);
+}
+
+.admin-section-tab.active {
+  background: linear-gradient(135deg, #0f5278, #426680);
+  color: white;
+  border-color: #0f5278;
+  box-shadow: 0 4px 10px rgba(15, 82, 120, 0.2);
+}
+
+/* FILTER PANELS */
+.orders-filter-panel {
+  background: linear-gradient(120deg, #e7f1f8, #f5f8fa);
+  border: 1px solid #c5dce9;
+}
+
+.reservations-filter-panel {
+  background: linear-gradient(120deg, #f8ecdf, #fff8ef);
+  border: 1px solid #e8d1b9;
+}
+
+.admin-filter-pill {
+  border: 1px solid #d0d5da;
+  background: rgba(255, 255, 255, 0.85);
+  color: #2b1608;
+  padding: 7px 15px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: all 0.2s ease;
+}
+
+.admin-filter-pill:hover {
+  transform: translateY(-1px);
+  border-color: #597899;
+}
+
+.admin-filter-pill.active {
+  background: #0f5278;
+  color: white;
+  border-color: #0f5278;
+}
+
+.admin-filter-pill.active.reservation-active {
+  background: #7a5036;
+  border-color: #7a5036;
+}
+
+/* STATUS BADGES */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.status-badge::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* PENDING - AMBER */
+.status-pending {
+  color: #94600b;
+  background: #fff1c9;
+  border-color: #f2d48a;
+}
+
+.status-pending::before {
+  background: #e6a323;
+}
+
+/* PREPARING - BLUE */
+.status-preparing {
+  color: #0f5278;
+  background: #dceefa;
+  border-color: #b6d7e9;
+}
+
+.status-preparing::before {
+  background: #2785b8;
+}
+
+/* CONFIRMED - TEAL */
+.status-confirmed {
+  color: #17685b;
+  background: #d9f2e9;
+  border-color: #a9ddcb;
+}
+
+.status-confirmed::before {
+  background: #269b79;
+}
+
+/* COMPLETED - GREEN */
+.status-completed {
+  color: #167044;
+  background: #dcf5e5;
+  border-color: #a9dfbd;
+}
+
+.status-completed::before {
+  background: #22a35a;
+  box-shadow: 0 0 0 3px rgba(34, 163, 90, 0.15);
+}
+
+/* CANCELLED - RED */
+.status-cancelled {
+  color: #b42332;
+  background: #fde5e7;
+  border-color: #f3b8bf;
+}
+
+.status-cancelled::before {
+  background: #dc3545;
+  box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.14);
+}
+
+/* ORDER CARDS - BLUE THEME */
+.order-ticket-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, #ffffff 0%, #f2f8fc 100%);
+  border: 1px solid #c8dce8;
+  box-shadow: 0 5px 18px rgba(15, 82, 120, 0.07);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.order-ticket-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  background: linear-gradient(90deg, #0f5278, #8aa8c7, #d98b55);
+}
+
+.order-ticket-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(15, 82, 120, 0.12);
+}
+
+.order-items-list {
+  background: #eaf2f7;
+  border: 1px solid #cbdde8;
+}
+
+.order-note {
+  background: #e8f1f7;
+  border: 1px solid #c5dce9;
+}
+
+/* RESERVATION CARDS - COFFEE THEME */
+.reservation-card {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, #fffaf3, #f5e9dc);
+  border: 1px solid #e4cbb0;
+  box-shadow: 0 5px 18px rgba(122, 80, 54, 0.07);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.reservation-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  background: linear-gradient(90deg, #4a2413, #a36a42, #d9a875);
+}
+
+.reservation-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(122, 80, 54, 0.12);
+}
+
+.reservation-note {
+  background: #f5e9dc;
+  border: 1px solid #e4cbb0;
+}
+
+/* EMPTY STATES */
+.orders-empty-state {
+  background: linear-gradient(135deg, #f0f7fb, #ffffff);
+  border: 1px dashed #a8cbe0;
+}
+
+.reservations-empty-state {
+  background: linear-gradient(135deg, #fff7ed, #ffffff);
+  border: 1px dashed #d9b997;
+}
+
+/* ACTION BUTTONS */
+.admin-primary-action {
+  background: #0f5278;
+  color: white;
+  transition: all 0.2s ease;
+}
+
+.admin-primary-action:hover {
+  background: #184e77;
+  transform: translateY(-1px);
+}
+
+.admin-complete-action {
+  background: #dcf5e5;
+  color: #167044;
+  border: 1px solid #a9dfbd;
+  transition: all 0.2s ease;
+}
+
+.admin-complete-action:hover {
+  background: #c5ebd2;
+}
+
+.admin-confirm-action {
+  background: #17685b;
+  color: white;
+  transition: all 0.2s ease;
+}
+
+.admin-confirm-action:hover {
+  background: #105447;
+}
+
+.admin-cancel-action {
+  background: #fde5e7;
+  color: #b42332;
+  border: 1px solid #f3b8bf;
+  transition: all 0.2s ease;
+}
+
+.admin-cancel-action:hover {
+  background: #fbd0d4;
+}
+
+.admin-reopen-action {
+  background: white;
+  color: #0f5278;
+  border: 1px solid #8aa8c7;
+}
+
+.admin-reopen-action:hover {
+  background: #eaf2f7;
+}
+
+.admin-delete-action {
+  background: #fff1f0;
+  color: #b42332;
+  border: 1px solid #f3b8bf;
+  transition: all 0.2s ease;
+}
+
+.admin-delete-action:hover {
+  background: #fde0e2;
+  border-color: #dc3545;
+}
+
+/* MOBILE */
+@media (max-width: 640px) {
+  .orders-section-switcher {
+    align-items: flex-start;
+  }
+
+  .admin-section-tab {
+    padding: 9px 13px;
+    font-size: 11px;
+  }
+
+  .admin-filter-pill {
+    padding: 7px 11px;
+    font-size: 11px;
+  }
+
+  .order-ticket-card,
+  .reservation-card {
+    padding: 18px;
+  }
+}

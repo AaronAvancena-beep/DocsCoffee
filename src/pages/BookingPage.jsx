@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from "react";
 import {
   CalendarDays,
@@ -12,11 +13,15 @@ import {
   Sparkles,
   Phone,
   Mail,
+  Coffee,
+  ArrowRight,
 } from "lucide-react";
+
 import BrandMark from "../components/BrandMark";
 import { CAFE_INFO } from "../data/homeData";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { useToast } from "../context/ToastContext";
+
 import {
   sanitizeText,
   isValidEmail,
@@ -25,6 +30,8 @@ import {
   startCooldown,
   getRemainingCooldown,
 } from "../utils/security";
+
+import "./BookingPage.css";
 
 const RESERVATION_COOLDOWN_KEY = "create_reservation";
 const RESERVATION_COOLDOWN_SECONDS = 15;
@@ -92,11 +99,12 @@ export default function BookingPage({ onNavigate }) {
     SEATING_ZONES[0].id
   );
   const [notes, setNotes] = useState("");
-  const [honeypot, setHoneypot] = useState(""); // Anti-bot trap field
+  const [honeypot, setHoneypot] = useState("");
 
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const submitLockRef = useRef(false);
+
   const [cooldownSeconds, setCooldownSeconds] = useState(() =>
     getRemainingCooldown(RESERVATION_COOLDOWN_KEY)
   );
@@ -104,12 +112,13 @@ export default function BookingPage({ onNavigate }) {
   const [confirmedBooking, setConfirmedBooking] = useState(null);
   const [copiedPass, setCopiedPass] = useState(false);
 
-  // Sync 15-second cooldown countdown
   useEffect(() => {
     const syncTimer = () => {
       setCooldownSeconds(getRemainingCooldown(RESERVATION_COOLDOWN_KEY));
     };
+
     syncTimer();
+
     const interval = setInterval(syncTimer, 1000);
     return () => clearInterval(interval);
   }, []);
@@ -118,17 +127,16 @@ export default function BookingPage({ onNavigate }) {
     e.preventDefault();
     setFormError("");
 
-    // 1. Honeypot trap: silently abort without calling Supabase if filled
     if (honeypot.trim() !== "") {
       return;
     }
 
-    // 2. Submit lock & cooldown check
     if (submitLockRef.current || submitting) {
       return;
     }
 
     const activeCooldown = getRemainingCooldown(RESERVATION_COOLDOWN_KEY);
+
     if (activeCooldown > 0) {
       setCooldownSeconds(activeCooldown);
       setFormError(
@@ -137,7 +145,6 @@ export default function BookingPage({ onNavigate }) {
       return;
     }
 
-    // 3. Sanitize & validate all inputs
     const cleanName = sanitizeText(fullName, { maxLength: 80 });
     const cleanEmail = sanitizeText(email, { maxLength: 120 }).toLowerCase();
     const cleanPhone = sanitizeText(phone, { maxLength: 25 });
@@ -166,13 +173,19 @@ export default function BookingPage({ onNavigate }) {
       return;
     }
 
-    if (Number.isNaN(numericParty) || numericParty < 1 || numericParty > 20) {
+    if (
+      Number.isNaN(numericParty) ||
+      numericParty < 1 ||
+      numericParty > 20
+    ) {
       setFormError("Party size must be between 1 and 20 guests.");
       return;
     }
 
     if (!isSupabaseConfigured || !supabase) {
-      setFormError("Online reservations are temporarily unavailable. Please call the café directly.");
+      setFormError(
+        "Online reservations are temporarily unavailable. Please call the café directly."
+      );
       return;
     }
 
@@ -192,15 +205,20 @@ export default function BookingPage({ onNavigate }) {
         status: "pending",
       };
 
-      const { error } = await supabase.from("reservations").insert([payload]);
+      const { error } = await supabase
+        .from("reservations")
+        .insert([payload]);
 
       if (error) throw error;
 
-      // Start 15-second client cooldown
-      startCooldown(RESERVATION_COOLDOWN_KEY, RESERVATION_COOLDOWN_SECONDS);
-      setCooldownSeconds(RESERVATION_COOLDOWN_SECONDS);
+      startCooldown(
+        RESERVATION_COOLDOWN_KEY,
+        RESERVATION_COOLDOWN_SECONDS
+      );
 
+      setCooldownSeconds(RESERVATION_COOLDOWN_SECONDS);
       setConfirmedBooking(payload);
+
       showToast({
         title: "Reservation Request Received",
         message: `Table for ${payload.party_size} requested on ${payload.date} at ${payload.time_slot}.`,
@@ -211,7 +229,9 @@ export default function BookingPage({ onNavigate }) {
         err,
         "Unable to submit your table reservation right now. Please try again shortly."
       );
+
       setFormError(safeMsg);
+
       showToast({
         title: safeMsg.toLowerCase().includes("too many requests")
           ? "Rate Limit Reached"
@@ -227,6 +247,7 @@ export default function BookingPage({ onNavigate }) {
 
   const handleCopyConfirmation = () => {
     if (!confirmedBooking) return;
+
     const summary = [
       `Doc’s Coffee — Table Reservation Request`,
       `Guest: ${confirmedBooking.full_name} (${confirmedBooking.party_size} Guests)`,
@@ -238,6 +259,7 @@ export default function BookingPage({ onNavigate }) {
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(summary);
     }
+
     setCopiedPass(true);
     setTimeout(() => setCopiedPass(false), 2500);
   };
@@ -249,119 +271,164 @@ export default function BookingPage({ onNavigate }) {
   };
 
   return (
-    <div className="w-full">
-      {/* =====================================================================
-          SECTION 1: HEADER (Cool Mist Grey #E2E4E6)
-      ====================================================================== */}
-      <section className="border-b border-[#D0D5DA] bg-[#E2E4E6] py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#A8CBE0]/75 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-[#2B1608] uppercase">
-              <Sparkles className="h-3.5 w-3.5 text-[#0F5278]" />
-              Unhurried Seating &amp; Tasting Flights
-            </div>
+    <main className="booking-page">
+      {/* HERO */}
+      <section className="booking-hero">
+        <div className="booking-hero-pattern" aria-hidden="true">
+          <span className="booking-pattern-circle circle-one" />
+          <span className="booking-pattern-circle circle-two" />
+          <span className="booking-pattern-circle circle-three" />
+        </div>
 
-            <h1 className="font-editorial mt-5 text-4xl font-semibold text-[#2B1608] sm:text-5xl lg:text-6xl">
-              Reserve a Table
+        <div className="booking-hero-inner">
+          <div className="booking-hero-copy">
+            <span className="booking-eyebrow">
+              <Sparkles size={15} />
+              Your Spot at Doc's
+            </span>
+
+            <h1>
+              Good coffee.
+              <br />
+              <span>Good company.</span>
+              <br />
+              Your table awaits.
             </h1>
 
-            <div className="mx-auto mt-4 h-px w-16 bg-[#426680]" />
-
-            <p className="mt-5 text-base leading-relaxed text-[#7A5036] sm:text-lg">
-              Reserve your preferred corner of the dispensary—from sunlit window banquettes to front-row seats at our ceramic pour-over bar.
+            <p>
+              Planning a coffee date, a quiet afternoon, or a get-together?
+              Let us know when you're coming and where you'd like to sit.
             </p>
+
+            <div className="booking-hero-note">
+              <CalendarDays size={17} />
+              <span>Choose your date, time, and preferred seating.</span>
+            </div>
+          </div>
+
+          <div className="booking-hero-art">
+            <div className="booking-art-circle booking-art-circle-back" />
+            <div className="booking-art-circle booking-art-circle-front" />
+
+            <div className="booking-art-card">
+              <div className="booking-art-icon">
+                <Coffee size={54} strokeWidth={1.35} />
+              </div>
+              <span className="booking-art-small">MAKE TIME FOR</span>
+              <strong>Good Moments</strong>
+              <span className="booking-art-caption">
+                A seat is waiting for you.
+              </span>
+            </div>
+
+            <div className="booking-art-sticker">
+              <Sparkles size={17} />
+              <span>See you soon!</span>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* =====================================================================
-          SECTION 2: RESERVATION FORM & CAFE DETAILS (Soft Off-White #F5F6F7)
-      ====================================================================== */}
-      <section className="border-b border-[#D0D5DA] bg-[#F5F6F7] py-14 sm:py-20">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          <div className="lg:col-span-7">
+      {/* ACCENT STRIP */}
+      <div className="booking-color-strip" aria-hidden="true">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+
+      {/* BOOKING CONTENT */}
+      <section className="booking-content">
+        <div className="booking-layout">
+          {/* LEFT: FORM OR CONFIRMATION */}
+          <div className="booking-main-column">
             {confirmedBooking ? (
-              <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-7 shadow-2xs sm:p-10">
-                <div className="flex items-center justify-between border-b border-[#D0D5DA] pb-6">
-                  <div className="flex items-center gap-3">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#426680] bg-[#A8CBE0]/60 text-[#0F5278]">
-                      <CheckCircle2 className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <span className="inline-block rounded-full bg-[#A8CBE0]/75 px-3 py-0.5 text-[11px] font-bold tracking-wider text-[#2B1608] uppercase">
-                        Request Logged
-                      </span>
-                      <h2 className="font-editorial mt-1 text-3xl font-semibold text-[#2B1608]">
-                        Reservation Pass
-                      </h2>
-                    </div>
+              <section className="booking-confirmation">
+                <div className="confirmation-top">
+                  <div className="confirmation-icon">
+                    <CheckCircle2 size={30} />
                   </div>
-                  <BrandMark size={44} />
+
+                  <div>
+                    <span className="booking-section-label">
+                      Request Logged
+                    </span>
+                    <h2>Your Reservation Pass</h2>
+                  </div>
+
+                  <div className="confirmation-brand">
+                    <BrandMark size={48} />
+                  </div>
                 </div>
 
-                <p className="mt-5 text-sm leading-relaxed text-[#7A5036]">
-                  Thank you,{" "}
-                  <strong className="text-[#2B1608]">
-                    {confirmedBooking.full_name}
-                  </strong>
-                  . Your table request has been sent directly to our host desk. We hold reserved tables for 15 minutes past your scheduled arrival.
-                </p>
+                <div className="confirmation-message">
+                  <h3>
+                    Thank you, {confirmedBooking.full_name}!
+                  </h3>
+                  <p>
+                    Your table request has been sent. Your reservation is
+                    currently pending host confirmation.
+                  </p>
+                </div>
 
-                <dl className="mt-6 grid grid-cols-1 gap-4 rounded-2xl border border-[#D0D5DA] bg-[#F5F6F7] p-5 sm:grid-cols-2">
-                  <div>
-                    <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
-                      Date &amp; Arrival Time
+                <div className="confirmation-status">
+                  <span className="status-dot" />
+                  Pending Host Confirmation
+                </div>
+
+                <dl className="confirmation-details">
+                  <div className="confirmation-detail">
+                    <dt>
+                      <CalendarDays size={15} />
+                      Date & Arrival Time
                     </dt>
-                    <dd className="tabular-prices mt-1 text-sm font-bold text-[#2B1608]">
+                    <dd>
                       {confirmedBooking.date} · {confirmedBooking.time_slot}
                     </dd>
                   </div>
 
-                  <div>
-                    <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
+                  <div className="confirmation-detail">
+                    <dt>
+                      <Users size={15} />
                       Party Size
                     </dt>
-                    <dd className="tabular-prices mt-1 text-sm font-bold text-[#2B1608]">
+                    <dd>
                       {confirmedBooking.party_size}{" "}
                       {confirmedBooking.party_size === 1 ? "Guest" : "Guests"}
                     </dd>
                   </div>
 
-                  <div className="sm:col-span-2">
-                    <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
+                  <div className="confirmation-detail full-detail">
+                    <dt>
+                      <MapPin size={15} />
                       Preferred Seating Zone
                     </dt>
-                    <dd className="mt-1 text-sm font-bold text-[#0F5278]">
-                      {confirmedBooking.seating_preference}
-                    </dd>
+                    <dd>{confirmedBooking.seating_preference}</dd>
                   </div>
 
                   {confirmedBooking.notes && (
-                    <div className="sm:col-span-2">
-                      <dt className="text-[11px] font-semibold tracking-wider text-[#7A5036] uppercase">
-                        Special Notes
-                      </dt>
-                      <dd className="mt-1 text-xs text-[#2B1608]">
-                        {confirmedBooking.notes}
-                      </dd>
+                    <div className="confirmation-detail full-detail">
+                      <dt>Special Notes</dt>
+                      <dd>{confirmedBooking.notes}</dd>
                     </div>
                   )}
                 </dl>
 
-                <div className="mt-7 flex flex-col gap-3 sm:flex-row">
+                <div className="confirmation-actions">
                   <button
                     type="button"
                     onClick={handleCopyConfirmation}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-[#426680] bg-[#FFFFFF] px-5 py-3 text-xs font-semibold text-[#0F5278] transition-colors hover:bg-[#F5F6F7]"
+                    className="booking-button booking-button-outline"
                   >
                     {copiedPass ? (
                       <>
-                        <Check className="h-4 w-4" />
+                        <Check size={17} />
                         Details Copied
                       </>
                     ) : (
                       <>
-                        <Copy className="h-4 w-4" />
+                        <Copy size={17} />
                         Copy Reservation Summary
                       </>
                     )}
@@ -370,22 +437,23 @@ export default function BookingPage({ onNavigate }) {
                   <button
                     type="button"
                     onClick={handleResetForm}
-                    className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-[#0F5278] px-5 py-3 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680]"
+                    className="booking-button booking-button-primary"
                   >
                     Book Another Table
+                    <ArrowRight size={17} />
                   </button>
                 </div>
-              </div>
+              </section>
             ) : (
               <form
                 onSubmit={handleSubmit}
                 noValidate
-                className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-9"
+                className="booking-form"
               >
-                {/* Hidden Honeypot Anti-Bot Field */}
+                {/* HONEYPOT */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none fixed -left-[9999px] h-0 w-0 overflow-hidden opacity-0"
+                  className="booking-honeypot"
                 >
                   <label htmlFor="booking-website-url">Website</label>
                   <input
@@ -399,34 +467,35 @@ export default function BookingPage({ onNavigate }) {
                   />
                 </div>
 
-                <div className="border-b border-[#D0D5DA] pb-5">
-                  <span className="text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
-                    Direct Table Dispatch
-                  </span>
-                  <h2 className="font-editorial mt-1 text-3xl font-semibold text-[#2B1608]">
-                    Guest &amp; Seating Details
-                  </h2>
+                <div className="booking-form-heading">
+                  <div>
+                    <span className="booking-section-label">
+                      Let's Get You Settled
+                    </span>
+                    <h2>Guest & Seating Details</h2>
+                    <p>
+                      Fill in the details below to request your table.
+                    </p>
+                  </div>
+
+                  <div className="booking-form-heading-icon">
+                    <CalendarDays size={27} />
+                  </div>
                 </div>
 
                 {formError && (
-                  <div
-                    role="alert"
-                    className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#7A5036]/45 bg-[#F5F6F7] p-3.5 text-xs text-[#2B1608]"
-                  >
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#7A5036]" />
+                  <div className="booking-error" role="alert">
+                    <AlertCircle size={19} />
                     <span>{formError}</span>
                   </div>
                 )}
 
-                <div className="mt-6 space-y-5">
-                  {/* Date & Party Size */}
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="res-date"
-                        className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]"
-                      >
-                        <CalendarDays className="h-3.5 w-3.5 text-[#0F5278]" />
+                <div className="booking-form-body">
+                  {/* DATE AND PARTY SIZE */}
+                  <div className="booking-field-grid">
+                    <div className="booking-field">
+                      <label htmlFor="res-date">
+                        <CalendarDays size={16} />
                         Reservation Date *
                       </label>
                       <input
@@ -435,23 +504,20 @@ export default function BookingPage({ onNavigate }) {
                         min={todayStr}
                         value={date}
                         onChange={(e) => setDate(e.target.value)}
-                        className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
                       />
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor="res-party"
-                        className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]"
-                      >
-                        <Users className="h-3.5 w-3.5 text-[#0F5278]" />
+                    <div className="booking-field">
+                      <label htmlFor="res-party">
+                        <Users size={16} />
                         Party Size *
                       </label>
                       <select
                         id="res-party"
                         value={partySize}
-                        onChange={(e) => setPartySize(Number(e.target.value))}
-                        className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
+                        onChange={(e) =>
+                          setPartySize(Number(e.target.value))
+                        }
                       >
                         {[1, 2, 3, 4, 5, 6, 8].map((count) => (
                           <option key={count} value={count}>
@@ -462,25 +528,26 @@ export default function BookingPage({ onNavigate }) {
                     </div>
                   </div>
 
-                  {/* Time Slot Pills */}
-                  <div>
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]">
-                      <Clock className="h-3.5 w-3.5 text-[#0F5278]" />
+                  {/* TIME SLOTS */}
+                  <div className="booking-field-section">
+                    <div className="booking-field-title">
+                      <Clock size={17} />
                       Preferred Arrival Time *
-                    </span>
-                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    </div>
+
+                    <div className="booking-time-grid">
                       {TIME_SLOTS.map((slot) => {
                         const active = timeSlot === slot;
+
                         return (
                           <button
                             key={slot}
                             type="button"
                             onClick={() => setTimeSlot(slot)}
-                            className={`tabular-prices rounded-xl border py-2 text-xs font-semibold transition-colors ${
-                              active
-                                ? "border-[#0F5278] bg-[#0F5278] text-[#FFFFFF]"
-                                : "border-[#D0D5DA] bg-[#F5F6F7] text-[#2B1608] hover:border-[#426680]"
+                            className={`booking-time-option ${
+                              active ? "active" : ""
                             }`}
+                            aria-pressed={active}
                           >
                             {slot}
                           </button>
@@ -489,216 +556,252 @@ export default function BookingPage({ onNavigate }) {
                     </div>
                   </div>
 
-                  {/* Seating Zone Cards */}
-                  <div>
-                    <span className="flex items-center gap-1.5 text-xs font-semibold text-[#2B1608]">
-                      <MapPin className="h-3.5 w-3.5 text-[#0F5278]" />
+                  {/* SEATING */}
+                  <div className="booking-field-section">
+                    <div className="booking-field-title">
+                      <MapPin size={17} />
                       Seating Preference *
-                    </span>
-                    <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      {SEATING_ZONES.map((zone) => {
+                    </div>
+
+                    <div className="booking-seating-grid">
+                      {SEATING_ZONES.map((zone, index) => {
                         const active = seatingPreference === zone.id;
+
                         return (
                           <button
                             key={zone.id}
                             type="button"
                             onClick={() => setSeatingPreference(zone.id)}
-                            className={`rounded-xl border p-3.5 text-left transition-all ${
-                              active
-                                ? "border-[#0F5278] bg-[#A8CBE0]/30"
-                                : "border-[#D0D5DA] bg-[#F5F6F7] hover:border-[#426680]"
+                            className={`booking-seating-card seating-card-${index + 1} ${
+                              active ? "active" : ""
                             }`}
+                            aria-pressed={active}
                           >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-bold text-[#2B1608]">
-                                {zone.title}
+                            <div className="seating-card-top">
+                              <span className="seating-card-number">
+                                0{index + 1}
                               </span>
-                              <span className="rounded-full bg-[#FFFFFF] px-2 py-0.5 text-[10px] font-semibold text-[#0F5278]">
+
+                              <span className="seating-capacity">
                                 {zone.capacity}
                               </span>
                             </div>
-                            <p className="mt-1.5 text-[11px] leading-relaxed text-[#7A5036]">
-                              {zone.description}
-                            </p>
+
+                            <h3>{zone.title}</h3>
+                            <p>{zone.description}</p>
+
+                            <span className="seating-select-indicator">
+                              {active ? (
+                                <>
+                                  <CheckCircle2 size={16} />
+                                  Selected
+                                </>
+                              ) : (
+                                "Choose this seat"
+                              )}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
                   </div>
 
-                  {/* Contact Inputs */}
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                    <div>
-                      <label
-                        htmlFor="res-name"
-                        className="block text-xs font-semibold text-[#2B1608]"
-                      >
-                        Full Name *
-                      </label>
-                      <input
-                        id="res-name"
-                        type="text"
-                        maxLength={80}
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="Aaron Avanceña"
-                        className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
-                      />
+                  {/* CONTACT DETAILS */}
+                  <div className="booking-field-section">
+                    <div className="booking-field-title">
+                      <Users size={17} />
+                      Your Contact Information
                     </div>
 
-                    <div>
-                      <label
-                        htmlFor="res-email"
-                        className="block text-xs font-semibold text-[#2B1608]"
-                      >
-                        Email Address *
-                      </label>
-                      <input
-                        id="res-email"
-                        type="email"
-                        maxLength={120}
-                        value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        placeholder="guest@example.com"
-                        className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
-                      />
-                    </div>
+                    <div className="booking-contact-grid">
+                      <div className="booking-field">
+                        <label htmlFor="res-name">Full Name *</label>
+                        <input
+                          id="res-name"
+                          type="text"
+                          maxLength={80}
+                          value={fullName}
+                          onChange={(e) => setFullName(e.target.value)}
+                          placeholder="Your full name"
+                        />
+                      </div>
 
-                    <div>
-                      <label
-                        htmlFor="res-phone"
-                        className="block text-xs font-semibold text-[#2B1608]"
-                      >
-                        Phone Number *
-                      </label>
-                      <input
-                        id="res-phone"
-                        type="tel"
-                        maxLength={25}
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="(555) 234-5678"
-                        className="tabular-prices mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2.5 text-sm text-[#2B1608]"
-                      />
+                      <div className="booking-field">
+                        <label htmlFor="res-email">Email Address *</label>
+                        <input
+                          id="res-email"
+                          type="email"
+                          maxLength={120}
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          placeholder="guest@example.com"
+                        />
+                      </div>
+
+                      <div className="booking-field">
+                        <label htmlFor="res-phone">Phone Number *</label>
+                        <input
+                          id="res-phone"
+                          type="tel"
+                          maxLength={25}
+                          value={phone}
+                          onChange={(e) => setPhone(e.target.value)}
+                          placeholder="Your contact number"
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  {/* Notes */}
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <label
-                        htmlFor="res-notes"
-                        className="block text-xs font-semibold text-[#2B1608]"
-                      >
-                        Occasion, Dietary Needs, or Event Inquiry (Optional)
+                  {/* NOTES */}
+                  <div className="booking-field">
+                    <div className="booking-notes-heading">
+                      <label htmlFor="res-notes">
+                        Special Requests or Notes
                       </label>
-                      <span className="tabular-prices text-[11px] text-[#7A5036]">
-                        {notes.length}/300
-                      </span>
+                      <span>{notes.length}/300</span>
                     </div>
+
                     <textarea
                       id="res-notes"
-                      rows={2}
+                      rows={3}
                       maxLength={300}
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Pour-over flight request, stroller space, or private catering inquiry..."
-                      className="mt-1.5 w-full rounded-xl border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-2 text-sm text-[#2B1608]"
+                      placeholder="Let us know about any special requests or additional details..."
                     />
                   </div>
 
+                  {/* SUBMIT */}
                   <button
                     type="submit"
                     disabled={submitting || cooldownSeconds > 0}
-                    className="flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5278] px-6 py-3.5 text-sm font-semibold text-[#FFFFFF] shadow-xs transition-colors hover:bg-[#426680] disabled:cursor-not-allowed disabled:opacity-65"
+                    className="booking-submit-button"
                   >
                     {submitting ? (
                       <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Loader2 size={18} className="booking-spinner" />
                         Confirming Availability...
                       </>
                     ) : cooldownSeconds > 0 ? (
                       <>
-                        <Clock className="h-4 w-4" />
+                        <Clock size={18} />
                         Please wait {cooldownSeconds}s...
                       </>
                     ) : (
                       <>
-                        <CalendarDays className="h-4 w-4" />
+                        <CalendarDays size={18} />
                         Request Table Reservation
+                        <ArrowRight size={18} />
                       </>
                     )}
                   </button>
+
+                  <p className="booking-form-disclaimer">
+                    Your request will be marked as pending until confirmed
+                    by the café.
+                  </p>
                 </div>
               </form>
             )}
           </div>
 
-          {/* Right 5 Columns: Dispensary Hours & Private Group Info */}
-          <aside className="space-y-6 lg:col-span-5">
-            <div className="rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-8">
-              <span className="text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
-                Visit the Roastery
-              </span>
-              <h3 className="font-editorial mt-1 text-2xl font-semibold text-[#2B1608]">
-                Hours &amp; Location
-              </h3>
+          {/* RIGHT SIDEBAR */}
+          <aside className="booking-sidebar">
+            {/* HOURS AND LOCATION */}
+            <section className="booking-info-card">
+              <div className="booking-info-card-heading">
+                <div>
+                  <span className="booking-section-label">
+                    Come Visit Us
+                  </span>
+                  <h2>Hours & Location</h2>
+                </div>
 
-              <ul className="mt-4 divide-y divide-[#D0D5DA] text-sm">
+                <div className="booking-info-icon">
+                  <Coffee size={24} />
+                </div>
+              </div>
+
+              <div className="booking-open-label">
+                <span className="status-dot" />
+                Open Every Day
+              </div>
+
+              <ul className="booking-hours-list">
                 {CAFE_INFO.hours.map((slot) => (
-                  <li
-                    key={slot.days}
-                    className="flex items-center justify-between py-3"
-                  >
-                    <span className="font-medium text-[#2B1608]">
-                      {slot.days}
-                    </span>
-                    <span className="tabular-prices text-[#7A5036]">
-                      {slot.time}
-                    </span>
+                  <li key={slot.days}>
+                    <span>{slot.days}</span>
+                    <strong>{slot.time}</strong>
                   </li>
                 ))}
               </ul>
 
-              <div className="mt-4 space-y-2.5 border-t border-[#D0D5DA] pt-4 text-xs text-[#2B1608]">
-                <p className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#0F5278]" />
+              <div className="booking-contact-list">
+                <div>
+                  <MapPin size={18} />
                   <span>
-                    {CAFE_INFO.address}, {CAFE_INFO.cityStateZip}
+                    {CAFE_INFO.address}
+                    {CAFE_INFO.address && CAFE_INFO.cityStateZip ? ", " : ""}
+                    {CAFE_INFO.cityStateZip}
                   </span>
-                </p>
-                <p className="tabular-prices flex items-center gap-2">
-                  <Phone className="h-4 w-4 shrink-0 text-[#0F5278]" />
-                  <span>{CAFE_INFO.phone}</span>
-                </p>
-                <p className="flex items-center gap-2">
-                  <Mail className="h-4 w-4 shrink-0 text-[#0F5278]" />
-                  <span>{CAFE_INFO.email}</span>
-                </p>
-              </div>
-            </div>
+                </div>
 
-            <div className="rounded-2xl border border-[#D0D5DA] bg-[#E2E4E6] p-6 sm:p-8">
-              <span className="inline-block rounded-full bg-[#A8CBE0]/75 px-3 py-1 text-xs font-semibold text-[#2B1608]">
-                Private Gatherings &amp; Workshops
+                <div>
+                  <Phone size={18} />
+                  <span>{CAFE_INFO.phone}</span>
+                </div>
+
+                <div>
+                  <Mail size={18} />
+                  <span>{CAFE_INFO.email}</span>
+                </div>
+              </div>
+            </section>
+
+            {/* SECONDARY CTA */}
+            <section className="booking-sidebar-promo">
+              <div className="booking-promo-decoration" aria-hidden="true">
+                <span />
+                <span />
+              </div>
+
+              <span className="booking-promo-label">
+                More Than Just a Coffee Date
               </span>
-              <h3 className="font-editorial mt-3 text-2xl font-semibold text-[#2B1608]">
-                Planning a Tasting or Mobile Bar?
+
+              <h3>
+                Planning a gathering?
               </h3>
-              <p className="mt-2 text-sm leading-relaxed text-[#7A5036]">
-                Explore our private espresso cart catering packages and weekend sensory calibration classes before finalizing your date.
+
+              <p>
+                Take a look at our available products and services for your
+                next get-together.
               </p>
+
               <button
                 type="button"
                 onClick={() => onNavigate("products")}
-                className="mt-5 inline-flex items-center gap-2 rounded-full border border-[#426680] bg-[#FFFFFF] px-5 py-2.5 text-xs font-semibold text-[#0F5278] transition-colors hover:bg-[#0F5278] hover:text-[#FFFFFF]"
+                className="booking-promo-button"
               >
-                View Catering &amp; Workshops
+                Explore Products & Services
+                <ArrowRight size={17} />
               </button>
+            </section>
+
+            {/* SMALL REMINDER */}
+            <div className="booking-sidebar-note">
+              <Sparkles size={19} />
+              <p>
+                <strong>A little reminder</strong>
+                <span>
+                  Please double-check your booking details before submitting
+                  your reservation request.
+                </span>
+              </p>
             </div>
           </aside>
         </div>
       </section>
-    </div>
+    </main>
   );
 }

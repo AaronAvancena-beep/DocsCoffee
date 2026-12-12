@@ -1,0 +1,150 @@
+
+/* =========================================
+   NAVBAR BACKGROUND
+========================================= */
+
+.navbar-shell {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  isolation: isolate;
+
+  background-image:
+    linear-gradient(
+      90deg,
+      rgba(243, 241, 236, 0.35),
+      rgba(243, 241, 236, 0.20),
+      rgba(243, 241, 236, 0.35)
+    ),
+    url("/navbar_bg.png");
+
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+
+  border-bottom: 1px solid rgba(74, 36, 19, 0.30);
+  box-shadow: 0 4px 16px rgba(44, 19, 11, 0.12);
+}
+
+.navbar-inner {
+  position: relative;
+  z-index: 1;
+}
+
+/* =========================================
+   DESKTOP NAVIGATION
+========================================= */
+
+.navbar-link {
+  color: #2C130B;
+  letter-spacing: 0.01em;
+}
+
+.navbar-link:hover,
+.navbar-link.active {
+  color: #184E77;
+}
+
+.navbar-link-indicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 2px;
+  border-radius: 999px;
+  background: #184E77;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: all 0.25s ease;
+}
+
+.navbar-link:hover .navbar-link-indicator,
+.navbar-link.active .navbar-link-indicator {
+  transform: scaleX(1);
+  opacity: 1;
+}
+
+/* =========================================
+   DESKTOP BUTTONS
+========================================= */
+
+.navbar-cart {
+  color: #214371;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(33, 67, 113, 0.55);
+}
+
+.navbar-cart:hover {
+  background: #FFFFFF;
+  border-color: #184E77;
+  transform: translateY(-1px);
+}
+
+.navbar-reserve {
+  color: #FFFFFF;
+  background: #214371;
+  border: 1px solid #214371;
+}
+
+.navbar-reserve:hover {
+  background: #184E77;
+  border-color: #184E77;
+  transform: translateY(-1px);
+  box-shadow: 0 5px 12px rgba(33, 67, 113, 0.20);
+}
+
+/* =========================================
+   MOBILE CONTROLS
+========================================= */
+
+.navbar-mobile-button {
+  color: #214371;
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(33, 67, 113, 0.45);
+  transition: all 0.2s ease;
+}
+
+.navbar-mobile-button:hover {
+  background: #FFFFFF;
+  border-color: #184E77;
+}
+
+/* =========================================
+   MOBILE DRAWER
+========================================= */
+
+.navbar-mobile-drawer {
+  position: relative;
+  z-index: 2;
+  background: rgba(243, 241, 236, 0.97);
+  border-top: 1px solid rgba(74, 36, 19, 0.20);
+  backdrop-filter: blur(14px);
+}
+
+.navbar-mobile-link {
+  color: #2C130B;
+}
+
+.navbar-mobile-link:hover {
+  background: rgba(138, 168, 199, 0.20);
+  color: #184E77;
+}
+
+.navbar-mobile-link.active {
+  background: rgba(138, 168, 199, 0.35);
+  color: #184E77;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 767px) {
+  .navbar-shell {
+    background-position: center;
+  }
+
+  .navbar-mobile-drawer {
+    max-height: 0;
+  }
+}

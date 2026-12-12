@@ -1,268 +1,148 @@
+
 export const MENU_CATEGORIES = [
+  // DRINKS & COFFEE
   {
-    id: "signature-espresso",
-    title: "Signature Espresso",
-    subtitle: "Pulled on calibrated dual-boiler machines at 9 bars with precision-mineralized water",
-    serviceNote: "Hot or Over Ice · Double Ristretto Standard",
+    id: "espresso",
+    group: "Drinks & Coffee",
+    title: "Espresso",
+    subtitle: "",
+    serviceNote: "",
     items: [
-      {
-        id: "esp-1",
-        name: "The House Cortado",
-        price: "4.75",
-        serving: "4.5 oz",
-        notes:
-          "Equal parts double ristretto of washed Colombian Huila and velvety micro-foamed milk; balanced notes of roasted hazelnut and dark cacao.",
-        tags: ["Signature", "Oat Option", "GF"],
-        dietary: ["oat", "gf"],
-      },
-      {
-        id: "esp-2",
-        name: "Clinical Velvet Flat White",
-        price: "5.25",
-        serving: "6 oz",
-        notes:
-          "Silky micro-textured milk poured over a ristretto double shot, highlighting caramel sweetness, toasted almond, and plum.",
-        tags: ["Oat Option", "GF"],
-        dietary: ["oat", "gf"],
-      },
-      {
-        id: "esp-3",
-        name: "Smoked Cardamom Draft Latte",
-        price: "6.00",
-        serving: "12 oz",
-        notes:
-          "Chilled house espresso infused with crushed green cardamom pods, raw wildflower honey, and barista-grade oat milk.",
-        tags: ["V", "GF", "Oat Option"],
-        dietary: ["v", "gf", "oat"],
-      },
-      {
-        id: "esp-4",
-        name: "Orange Blossom & Honey Cappuccino",
-        price: "5.75",
-        serving: "8 oz",
-        notes:
-          "Dense, glossy foam dusted with dehydrated Valencia orange zest over wildflower honey-kissed single-origin espresso.",
-        tags: ["Oat Option", "GF"],
-        dietary: ["oat", "gf"],
-      },
-      {
-        id: "esp-5",
-        name: "Single-Origin Espresso & Sparkling Mineral Water",
-        price: "4.00",
-        serving: "2 oz + 4 oz",
-        notes:
-          "Rotating microlot double shot served alongside chilled reverse-osmosis sparkling water to cleanse the palate.",
-        tags: ["V", "GF"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "esp-6",
-        name: "Dark Cacao & Sea Salt Mocha",
-        price: "6.25",
-        serving: "10 oz",
-        notes:
-          "72% single-estate Ecuadorian dark chocolate ganache melted into hot espresso with steamed milk and flaky Maldon salt.",
-        tags: ["Oat Option", "GF"],
-        dietary: ["oat", "gf"],
-      },
+      { id: "esp-1", name: "Americano", price: "88.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-2", name: "Cappuccino", price: "106.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-3", name: "Spanish Latte", price: "106.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-4", name: "Latte", price: "98.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-5", name: "Caramel Macchiato", price: "118.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-6", name: "Mocha", price: "118.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-7", name: "White Mocha", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-8", name: "Salted Caramel", price: "131.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "esp-9", name: "Biscoff Latte", price: "128.00", serving: "", notes: "", tags: [], allergens: [] },
     ],
   },
+
   {
-    id: "single-origins",
-    title: "Hand-Poured Single Origins",
-    subtitle: "Brewed to order at 93°C through ceramic V60 or Kalita Wave for peak aromatic clarity",
-    serviceNote: "10 oz Carafe · Brew Time 3:15",
+    id: "matcha-series",
+    group: "Drinks & Coffee",
+    title: "Matcha Series",
+    subtitle: "",
+    serviceNote: "",
     items: [
-      {
-        id: "po-1",
-        name: "Ethiopia Worka Sakaro — Washed",
-        price: "6.75",
-        serving: "Gedeb · 2,150 MASL",
-        notes:
-          "Heirloom varietal exhibiting crystalline jasmine blossom aromatics, white peach nectar, and crisp Calabrian bergamot.",
-        tags: ["V", "GF"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "po-2",
-        name: "Colombia Finca El Diviso — Thermal Shock",
-        price: "7.50",
-        serving: "Huila · 1,900 MASL",
-        notes:
-          "Pink Bourbon varietal with vibrant blood orange acidity, candied hibiscus, and a lingering cane-sugar finish.",
-        tags: ["V", "GF", "Rare Lot"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "po-3",
-        name: "Guatemala Acatenango — Honey Process",
-        price: "6.50",
-        serving: "Chimaltenango · 1,850 MASL",
-        notes:
-          "Volcanic soil Caturra offering comforting notes of baked Honeycrisp apple, nougat, and silky milk chocolate.",
-        tags: ["V", "GF"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "po-4",
-        name: "Kenya Nyeri Peaberry — Double Washed",
-        price: "7.00",
-        serving: "Nyeri · 1,950 MASL",
-        notes:
-          "SL28 & SL34 selection with sparkling red currant brightness, ruby grapefruit zest, and a clean syrupy body.",
-        tags: ["V", "GF"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "po-5",
-        name: "Colombia Popayán — Swiss Water Decaf",
-        price: "6.25",
-        serving: "Cauca · 1,750 MASL",
-        notes:
-          "Chemical-free decaffeinated microlot preserving rich brown butter, toasted pecan, and gentle panela sweetness.",
-        tags: ["V", "GF", "99.9% Caffeine-Free"],
-        dietary: ["v", "gf"],
-      },
+      { id: "mat-1", name: "Dirty Matcha", price: "118.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "mat-2", name: "Matcha Latte", price: "106.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "mat-3", name: "Oreo Matcha", price: "125.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "mat-4", name: "Choco Matcha", price: "125.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "mat-5", name: "Strawberry Matcha", price: "125.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "mat-6", name: "Choco Matcha Frapppe", price: "125.00", serving: "", notes: "", tags: [], allergens: [] },
     ],
   },
+
   {
-    id: "cold-brews",
-    title: "Cold Brews & Botanicals",
-    subtitle: "Slow-steeped extractions and ceremonial-grade botanical infusions served over crystal ice",
-    serviceNote: "12 oz Glassware · Zero Refined Syrups",
+    id: "frappuccino",
+    group: "Drinks & Coffee",
+    title: "Frappuccino",
+    subtitle: "",
+    serviceNote: "",
     items: [
-      {
-        id: "cb-1",
-        name: "Bergamot & Espresso Tonic",
-        price: "6.25",
-        serving: "10 oz",
-        notes:
-          "Chilled Ethiopian Yirgacheffe double espresso floated over small-batch cinchona bark tonic and cold-pressed bergamot.",
-        tags: ["V", "GF", "Signature"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "cb-2",
-        name: "18-Hour Kyoto Slow-Drip Reserve",
-        price: "5.75",
-        serving: "10 oz",
-        notes:
-          "Extracted drop-by-drop through glass towers at one drop per second; liqueur-like texture with dark cherry and cocoa nib.",
-        tags: ["V", "GF"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "cb-3",
-        name: "Uji Ceremonial Matcha Cloud",
-        price: "6.50",
-        serving: "12 oz",
-        notes:
-          "First-harvest stone-milled Uji matcha whisked to order over chilled oat milk with a hint of Madagascar vanilla bean.",
-        tags: ["V", "GF", "Oat Option"],
-        dietary: ["v", "gf", "oat"],
-      },
-      {
-        id: "cb-4",
-        name: "Cascara & Rosemary Sparkling Infusion",
-        price: "5.50",
-        serving: "12 oz",
-        notes:
-          "Sun-dried coffee cherry tea steeped with garden rosemary, Tart Montmorency cherry, and crisp sparkling spring water.",
-        tags: ["V", "GF", "Low Caffeine"],
-        dietary: ["v", "gf"],
-      },
-      {
-        id: "cb-5",
-        name: "Hojicha & Black Sesame Cold Whisk",
-        price: "6.25",
-        serving: "12 oz",
-        notes:
-          "Roasted Kyoto green tea whisked with stone-ground toasted black sesame paste and lightly sweetened barista oat milk.",
-        tags: ["V", "GF", "Oat Option"],
-        dietary: ["v", "gf", "oat"],
-      },
+      { id: "frap-1", name: "Biscoff", price: "145.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "frap-2", name: "Caramel Macchiato", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "frap-3", name: "Java Chips", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "frap-4", name: "Sea Salt Caramel", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "frap-5", name: "Mocha Frappe", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
     ],
   },
+
   {
-    id: "pastries-brunch",
-    title: "Artisanal Pastries & Brunch",
-    subtitle: "Baked each morning at 5:00 AM using cultured Normandy-style butter and organic stone-milled flour",
-    serviceNote: "Served All Day Until Sold Out",
+    id: "non-coffee-frappe",
+    group: "Drinks & Coffee",
+    title: "Non Coffee Frappe",
+    subtitle: "",
+    serviceNote: "",
     items: [
-      {
-        id: "pb-1",
-        name: "Brown Butter & Cardamom Morning Knot",
-        price: "4.75",
-        serving: "Warm from Deck Oven",
-        notes:
-          "Laminated sourdough brioche braided with freshly ground green cardamom, browned cultured butter, and pearl sugar.",
-        tags: ["House Favorite"],
-        dietary: [],
-      },
-      {
-        id: "pb-2",
-        name: "Almond Frangipane & Espresso Croissant",
-        price: "5.50",
-        serving: "Twice-Baked",
-        notes:
-          "27-layer croissant soaked in house espresso syrup, filled with roasted Marcona almond cream and toasted flakes.",
-        tags: ["Vegetarian"],
-        dietary: [],
-      },
-      {
-        id: "pb-3",
-        name: "Whipped Ricotta & Fig Country Tartine",
-        price: "11.50",
-        serving: "2 Thick Slices",
-        notes:
-          "Charred country levain topped with lemon-thyme whipped ricotta, black mission figs, toasted pistachios, and wildflower honey.",
-        tags: ["GF Bread Option"],
-        dietary: ["gf"],
-      },
-      {
-        id: "pb-4",
-        name: "Avocado, Soft-Boiled Egg & Dukkah Toast",
-        price: "12.50",
-        serving: "Farm Egg · 6.5 Min",
-        notes:
-          "Smashed Hass avocado on seeded sourdough with a jammy pasture-raised egg, hazelnut-cumin dukkah, and pickled shallots.",
-        tags: ["GF Bread Option"],
-        dietary: ["gf"],
-      },
-      {
-        id: "pb-5",
-        name: "Buckwheat, Pistachio & Olive Oil Financier",
-        price: "4.50",
-        serving: "100% Gluten-Free",
-        notes:
-          "Tender, crisp-edged almond and roasted buckwheat cake baked with cold-pressed arbequina olive oil and Sicilian pistachio.",
-        tags: ["GF", "Dairy-Free"],
-        dietary: ["gf"],
-      },
-      {
-        id: "pb-6",
-        name: "Chia, Coconut & Alphonso Mango Parfait",
-        price: "8.50",
-        serving: "Chilled Jar",
-        notes:
-          "Organic chia seeds soaked in vanilla coconut milk, layered with saffron-infused mango compote and toasted coconut chips.",
-        tags: ["V", "GF"],
-        dietary: ["v", "gf"],
-      },
+      { id: "ncf-1", name: "Strawberry Frappe", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "ncf-2", name: "Blueberry Frappe", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "ncf-3", name: "Java Chips", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "ncf-4", name: "Dark Choco", price: "135.00", serving: "", notes: "", tags: [], allergens: [] },
+    ],
+  },
+
+  {
+    id: "add-ons",
+    group: "Drinks & Coffee",
+    title: "Add Ons",
+    subtitle: "",
+    serviceNote: "",
+    items: [
+      { id: "addon-1", name: "Oatmilk", price: "30.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "addon-2", name: "Espresso", price: "50.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "addon-3", name: "Jelly", price: "25.00", serving: "", notes: "", tags: [], allergens: [] },
+    ],
+  },
+
+  // FOOD & REFRESHERS
+  {
+    id: "appetizers",
+    group: "Food & Refreshers",
+    title: "Appetizers",
+    subtitle: "",
+    serviceNote: "",
+    items: [
+      { id: "app-1", name: "French Fries", price: "85.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "app-2", name: "Chicken Wings", price: "145.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "app-3", name: "Waffle Classic", price: "100.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "app-4", name: "Chocolate Nutella", price: "150.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "app-5", name: "Pancake", price: "120.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "app-6", name: "Cheesy Nachos", price: "99.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "app-7", name: "Hashbrown", price: "30.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "app-8", name: "Pork Siomai", price: "55.00", serving: "", notes: "", tags: [], allergens: [] },
+    ],
+  },
+
+  {
+    id: "main-course",
+    group: "Food & Refreshers",
+    title: "Main Course",
+    subtitle: "",
+    serviceNote: "",
+    items: [
+      { id: "main-1", name: "Burger Steak", price: "89.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "main-2", name: "Chaofan Rice with Siomai", price: "109.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "main-3", name: "Fried Chicken", price: "109.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "main-4", name: "Spaghetti", price: "150.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "main-5", name: "Pesto Pasta", price: "150.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "main-6", name: "Sinigang na Baboy", price: "120.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "main-7", name: "Pork Tonkatsu", price: "180.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "main-8", name: "Tempura", price: "180.00", serving: "", notes: "", tags: [], allergens: [] },
+    ],
+  },
+
+  {
+    id: "refreshers",
+    group: "Food & Refreshers",
+    title: "Refreshers",
+    subtitle: "",
+    serviceNote: "",
+    items: [
+      { id: "ref-1", name: "Strawberry Tea", price: "99.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "ref-2", name: "Honey Lemon Tea", price: "115.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "ref-3", name: "Mix Berries Soda", price: "99.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "ref-4", name: "Lychee Apple Soda", price: "99.00", serving: "", notes: "", tags: [], allergens: [] },
+      { id: "ref-5", name: "Blueberry Soda", price: "99.00", serving: "", notes: "", tags: [], allergens: [] },
     ],
   },
 ];
 
-export const DIETARY_FILTERS = [
-  { id: "all", label: "All Offerings" },
-  { id: "v", label: "V · Vegan" },
-  { id: "gf", label: "GF · Gluten-Free" },
-  { id: "oat", label: "Oat Option" },
+// ALLERGEN FILTERS
+export const ALLERGEN_FILTERS = [
+  { id: "all", label: "All Items" },
+  { id: "milk", label: "Milk / Dairy" },
+  { id: "eggs", label: "Eggs" },
+  { id: "gluten", label: "Wheat / Gluten" },
+  { id: "soy", label: "Soy" },
+  { id: "peanuts", label: "Peanuts" },
+  { id: "tree-nuts", label: "Tree Nuts" },
+  { id: "sesame", label: "Sesame" },
 ];
 
-export const DISPENSARY_ADDONS = [
-  { name: "Barista Oat or Macadamia Milk", price: "+$0.75" },
-  { name: "Extra Single-Origin Ristretto Pull", price: "+$1.50" },
-  { name: "House Wildflower Honey or Vanilla Bean", price: "+$0.65" },
-  { name: "Swiss Water Decaf Substitution", price: "Complimentary" },
-];
+export const ALLERGEN_OPTIONS = ALLERGEN_FILTERS.filter(
+  (item) => item.id !== "all"
+);

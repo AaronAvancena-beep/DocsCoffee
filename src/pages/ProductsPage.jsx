@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   ShoppingBag,
@@ -7,14 +8,20 @@ import {
   CalendarDays,
   ArrowRight,
   Package,
+  Coffee,
+  Star,
+  ArrowUpRight,
 } from "lucide-react";
+
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
 import { SAMPLE_PRODUCTS, SAMPLE_SERVICES } from "../data/seedData";
 import { CardGridSkeleton } from "../components/Skeletons";
 import { useToast } from "../context/ToastContext";
+import "./ProductsPage.css";
 
 export default function ProductsPage({ onNavigate }) {
   const { showToast } = useToast();
+
   const [products, setProducts] = useState([]);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -33,12 +40,14 @@ export default function ProductsPage({ onNavigate }) {
     }
 
     setLoading(true);
+
     try {
       const [prodRes, servRes] = await Promise.all([
         supabase
           .from("products")
           .select("*")
           .order("created_at", { ascending: true }),
+
         supabase
           .from("services")
           .select("*")
@@ -52,19 +61,27 @@ export default function ProductsPage({ onNavigate }) {
       setProducts(
         prodRes.data && prodRes.data.length > 0
           ? prodRes.data
-          : SAMPLE_PRODUCTS.map((p, idx) => ({ ...p, id: `sample-prod-${idx}` }))
+          : SAMPLE_PRODUCTS.map((p, idx) => ({
+              ...p,
+              id: `sample-prod-${idx}`,
+            }))
       );
 
       setServices(
         servRes.data && servRes.data.length > 0
           ? servRes.data
-          : SAMPLE_SERVICES.map((s, idx) => ({ ...s, id: `sample-srv-${idx}` }))
+          : SAMPLE_SERVICES.map((s, idx) => ({
+              ...s,
+              id: `sample-srv-${idx}`,
+            }))
       );
     } catch (err) {
       console.error("[Doc’s Coffee] Products/Services fetch error:", err);
+
       setProducts(
         SAMPLE_PRODUCTS.map((p, idx) => ({ ...p, id: `sample-prod-${idx}` }))
       );
+
       setServices(
         SAMPLE_SERVICES.map((s, idx) => ({ ...s, id: `sample-srv-${idx}` }))
       );
@@ -96,124 +113,239 @@ export default function ProductsPage({ onNavigate }) {
   };
 
   return (
-    <div className="w-full">
-      {/* =====================================================================
-          SECTION 1: HEADER (Cool Mist Grey #E2E4E6)
-      ====================================================================== */}
-      <section className="border-b border-[#D0D5DA] bg-[#E2E4E6] py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-3xl text-center">
-            <div className="inline-flex items-center gap-2 rounded-full bg-[#A8CBE0]/75 px-3.5 py-1.5 text-xs font-semibold tracking-wider text-[#2B1608] uppercase">
-              <ShoppingBag className="h-3.5 w-3.5 text-[#0F5278]" />
-              Small-Batch Roastery &amp; Hospitality
-            </div>
+    <main className="products-page">
+      {/* HERO */}
+      <section className="products-hero">
+        <div className="products-hero-decoration products-hero-circle-one" />
+        <div className="products-hero-decoration products-hero-circle-two" />
 
-            <h1 className="font-editorial mt-5 text-4xl font-semibold text-[#2B1608] sm:text-5xl lg:text-6xl">
-              Products &amp; Services
+        <div className="products-container products-hero-grid">
+          <div className="products-hero-copy">
+            <span className="products-eyebrow products-hero-eyebrow">
+              <ShoppingBag size={15} />
+              More to love at Doc's
+            </span>
+
+            <p className="products-kicker">
+              Take a little piece of the café home
+            </p>
+
+            <h1>
+              Beyond the cup.
+              <br />
+              <span>Made to enjoy.</span>
             </h1>
 
-            <div className="mx-auto mt-4 h-px w-16 bg-[#426680]" />
-
-            <p className="mt-5 text-base leading-relaxed text-[#7A5036] sm:text-lg">
-              Freshly rested single-origin whole-bean bags, precision ceramic brewing vessels, mobile espresso cart catering, and sensory calibration workshops.
+            <p className="products-hero-description">
+              Explore our retail selections and café services. Find something
+              to bring home, or plan your next coffee experience with us.
             </p>
+
+            <div className="products-hero-actions">
+              <a href="#retail-products" className="products-primary-link">
+                Explore Products
+                <ArrowUpRight size={17} />
+              </a>
+
+              <span className="products-hero-note">
+                <Coffee size={17} />
+                Coffee, food & good moments
+              </span>
+            </div>
+          </div>
+
+          <div className="products-hero-art">
+            <div className="products-art-orbit products-art-orbit-one" />
+            <div className="products-art-orbit products-art-orbit-two" />
+
+            <div className="products-feature-card">
+              <div className="products-feature-top">
+                <span>THE DOC'S COLLECTION</span>
+                <Star size={19} fill="currentColor" />
+              </div>
+
+              <div className="products-feature-icon">
+                <div className="products-feature-icon-inner">
+                  <ShoppingBag size={66} strokeWidth={1.3} />
+                </div>
+              </div>
+
+              <p>Something good is waiting</p>
+              <h2>Find your next favorite.</h2>
+              <span className="products-feature-bottom">
+                TAKE HOME A LITTLE HAPPINESS
+              </span>
+            </div>
+
+            <div className="products-floating-label">
+              <Sparkles size={15} />
+              Made for your everyday
+            </div>
           </div>
         </div>
       </section>
 
-      {/* =====================================================================
-          SECTION 2: RETAIL COFFEE BAGS & BREWING GEAR (Soft Off-White #F5F6F7)
-      ====================================================================== */}
-      <section className="border-b border-[#D0D5DA] bg-[#F5F6F7] py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 border-b border-[#D0D5DA] pb-6 md:flex-row md:items-end">
+      {/* COLOR STRIP */}
+      <div className="products-color-strip">
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+
+      {/* RETAIL PRODUCTS */}
+      <section id="retail-products" className="products-retail-section">
+        <div className="products-container">
+          <div className="products-section-heading">
             <div>
-              <span className="text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
-                Dispensary Retail Shelf
+              <span className="products-section-kicker">
+                <Package size={15} />
+                THE RETAIL CORNER
               </span>
-              <h2 className="font-editorial mt-1 text-3xl font-semibold text-[#2B1608] sm:text-4xl">
-                Whole-Bean Roasts &amp; Brewing Gear
-              </h2>
+
+              <h2>Products to take home.</h2>
+
+              <p>
+                Browse the available retail selections and find something
+                you'll love.
+              </p>
             </div>
 
-            {/* Category Filter Pills */}
-            <div className="flex flex-wrap gap-2">
+            <div className="products-section-stamp">
+              <ShoppingBag size={23} />
+              <span>SHOP THE<br />COLLECTION</span>
+            </div>
+          </div>
+
+          {/* CATEGORY FILTERS */}
+          <div className="products-filter-panel">
+            <div className="products-filter-heading">
+              <div>
+                <span>Find what you're looking for</span>
+                <h3>Browse by category</h3>
+              </div>
+
+              <span className="products-filter-count">
+                {visibleProducts.length}{" "}
+                {visibleProducts.length === 1 ? "item" : "items"}
+              </span>
+            </div>
+
+            <div className="products-category-list">
               {categories.map((cat) => {
                 const active = selectedCategory === cat;
+
                 return (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setSelectedCategory(cat)}
-                    className={`rounded-full px-4 py-2 text-xs font-semibold transition-colors ${
-                      active
-                        ? "bg-[#0F5278] text-[#FFFFFF]"
-                        : "border border-[#D0D5DA] bg-[#FFFFFF] text-[#2B1608] hover:border-[#426680]"
+                    className={`products-category-pill ${
+                      active ? "active" : ""
                     }`}
                   >
-                    {cat === "all" ? "All Retail" : cat}
+                    {cat === "all" ? "Everything" : cat}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="mt-8">
+          {/* PRODUCT GRID */}
+          <div className="products-grid-wrapper">
             {loading ? (
               <CardGridSkeleton count={4} columns="md:grid-cols-2" />
+            ) : visibleProducts.length === 0 ? (
+              <div className="products-empty-state">
+                <div className="products-empty-icon">
+                  <ShoppingBag size={34} />
+                </div>
+
+                <h3>Nothing here just yet!</h3>
+                <p>
+                  There are no products under this category right now.
+                  Try browsing everything instead.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("all")}
+                >
+                  View All Products
+                  <ArrowRight size={16} />
+                </button>
+              </div>
             ) : (
-              <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-                {visibleProducts.map((product) => (
+              <div className="products-grid">
+                {visibleProducts.map((product, index) => (
                   <article
                     key={product.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs transition-all hover:border-[#426680] sm:p-8"
+                    className={`product-card product-card-${index % 4}`}
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-4">
-                        <span className="rounded-full bg-[#A8CBE0]/65 px-3 py-1 text-xs font-semibold text-[#2B1608]">
-                          {product.category}
-                        </span>
+                    <div className="product-card-top">
+                      <span className="product-category-label">
+                        {product.category || "Doc's Selection"}
+                      </span>
 
-                        <span className="tabular-prices rounded-lg border border-[#D0D5DA] bg-[#F5F6F7] px-3.5 py-1 text-lg font-bold text-[#2B1608]">
-                          ${Number(product.price).toFixed(2)}
-                        </span>
+                      <span className="product-card-number">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+                    </div>
+
+                    <div className="product-card-art">
+                      <div className="product-card-art-circle">
+                        <Package size={53} strokeWidth={1.2} />
                       </div>
+                      <span className="product-card-art-sparkle">
+                        <Sparkles size={19} />
+                      </span>
+                    </div>
 
-                      <h3 className="font-editorial mt-4 text-2xl font-semibold text-[#2B1608] sm:text-3xl">
-                        {product.name}
-                      </h3>
-
-                      <p className="mt-1.5 text-xs font-semibold tracking-wide text-[#7A5036]">
+                    <div className="product-card-content">
+                      <div className="product-card-meta">
                         {[product.origin, product.roast_level, product.weight]
                           .filter(Boolean)
                           .join(" · ")}
-                      </p>
+                      </div>
 
-                      <p className="mt-3.5 text-sm leading-relaxed text-[#7A5036]">
+                      <h3>{product.name}</h3>
+
+                      <p className="product-card-description">
                         {product.description}
                       </p>
                     </div>
 
-                    <div className="mt-6 flex items-center justify-between border-t border-[#D0D5DA] pt-4">
-                      {product.in_stock ? (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F5278]">
-                          <CheckCircle2 className="h-4 w-4" />
-                          In Stock at Roastery
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#7A5036]">
-                          <AlertTriangle className="h-4 w-4" />
-                          Roasting Next Batch
-                        </span>
-                      )}
+                    <div className="product-card-bottom">
+                      <div className="product-price">
+                        <span>PRICE</span>
+                        <strong>
+                          ${Number(product.price).toFixed(2)}
+                        </strong>
+                      </div>
+
+                      <div className="product-stock-status">
+                        {product.in_stock ? (
+                          <span className="in-stock">
+                            <CheckCircle2 size={15} />
+                            In Stock
+                          </span>
+                        ) : (
+                          <span className="out-of-stock">
+                            <AlertTriangle size={15} />
+                            Unavailable
+                          </span>
+                        )}
+                      </div>
 
                       <button
                         type="button"
                         disabled={!product.in_stock}
                         onClick={() => handleReservePickup(product)}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#0F5278] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680] disabled:cursor-not-allowed disabled:opacity-50"
+                        className="product-pickup-button"
                       >
-                        <Package className="h-3.5 w-3.5" />
+                        <Package size={15} />
                         {product.in_stock ? "In-Café Pickup" : "Sold Out"}
                       </button>
                     </div>
@@ -225,80 +357,122 @@ export default function ProductsPage({ onNavigate }) {
         </div>
       </section>
 
-      {/* =====================================================================
-          SECTION 3: CATERING, WORKSHOPS & SUBSCRIPTIONS (Cool Mist Grey #E2E4E6)
-      ====================================================================== */}
-      <section className="border-b border-[#D0D5DA] bg-[#E2E4E6] py-14 sm:py-20">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-[0.16em] text-[#7A5036] uppercase">
-              <Sparkles className="h-3.5 w-3.5 text-[#0F5278]" />
-              Hospitality &amp; Education
+      {/* SERVICES */}
+      <section className="products-services-section">
+        <div className="products-container">
+          <div className="products-services-heading">
+            <span className="products-section-kicker">
+              <Sparkles size={15} />
+              MORE THAN JUST COFFEE
+            </span>
+
+            <h2>Experiences worth sharing.</h2>
+
+            <p>
+              Discover the services available at Doc's Coffee and find
+              something that suits your next visit.
+            </p>
+          </div>
+
+          {loading ? (
+            <CardGridSkeleton count={3} columns="lg:grid-cols-3" />
+          ) : services.length === 0 ? (
+            <div className="products-empty-services">
+              No services are currently listed.
             </div>
-            <h2 className="font-editorial mt-2 text-3xl font-semibold text-[#2B1608] sm:text-4xl">
-              Catering, Workshops &amp; Subscriptions
-            </h2>
-          </div>
+          ) : (
+            <div className="products-services-grid">
+              {services.map((service, index) => (
+                <article
+                  key={service.id}
+                  className={`service-card service-card-${index % 3}`}
+                >
+                  <div className="service-card-top">
+                    <span className="service-card-number">
+                      0{index + 1}
+                    </span>
+                    <Sparkles size={19} />
+                  </div>
 
-          <div className="mt-8">
-            {loading ? (
-              <CardGridSkeleton count={3} columns="lg:grid-cols-3" />
-            ) : (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                {services.map((service) => (
-                  <article
-                    key={service.id}
-                    className="flex flex-col justify-between rounded-2xl border border-[#D0D5DA] bg-[#FFFFFF] p-6 shadow-2xs sm:p-8"
+                  <span className="service-subtitle">
+                    {service.subtitle}
+                  </span>
+
+                  <h3>{service.title}</h3>
+
+                  {service.price_label && (
+                    <span className="service-price-label">
+                      {service.price_label}
+                    </span>
+                  )}
+
+                  <p className="service-description">
+                    {service.description}
+                  </p>
+
+                  {Array.isArray(service.highlights) &&
+                    service.highlights.length > 0 && (
+                      <ul className="service-highlights">
+                        {service.highlights.map((bullet, idx) => (
+                          <li key={idx}>
+                            <CheckCircle2 size={15} />
+                            <span>{bullet}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("booking")}
+                    className="service-book-button"
                   >
-                    <div>
-                      <span className="text-xs font-semibold tracking-wider text-[#7A5036] uppercase">
-                        {service.subtitle}
-                      </span>
-                      <h3 className="font-editorial mt-1.5 text-2xl font-semibold text-[#2B1608]">
-                        {service.title}
-                      </h3>
-
-                      {service.price_label && (
-                        <p className="tabular-prices mt-3 inline-block rounded-full bg-[#A8CBE0]/65 px-3.5 py-1 text-xs font-bold text-[#2B1608]">
-                          {service.price_label}
-                        </p>
-                      )}
-
-                      <p className="mt-4 text-sm leading-relaxed text-[#7A5036]">
-                        {service.description}
-                      </p>
-
-                      {Array.isArray(service.highlights) &&
-                        service.highlights.length > 0 && (
-                          <ul className="mt-5 space-y-2 border-t border-[#D0D5DA] pt-4 text-xs text-[#2B1608]">
-                            {service.highlights.map((bullet, idx) => (
-                              <li key={idx} className="flex items-start gap-2">
-                                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#0F5278]" />
-                                <span>{bullet}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                    </div>
-
-                    <div className="mt-6 border-t border-[#D0D5DA] pt-4">
-                      <button
-                        type="button"
-                        onClick={() => onNavigate("booking")}
-                        className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#0F5278] px-5 py-2.5 text-xs font-semibold text-[#FFFFFF] transition-colors hover:bg-[#426680]"
-                      >
-                        <CalendarDays className="h-4 w-4" />
-                        Inquire or Book Session
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
+                    <CalendarDays size={16} />
+                    Inquire or Book
+                    <ArrowRight size={15} />
+                  </button>
+                </article>
+              ))}
+            </div>
+          )}
         </div>
       </section>
-    </div>
+
+      {/* BOTTOM CTA */}
+      <section className="products-bottom-cta">
+        <div className="products-container products-bottom-cta-inner">
+          <div>
+            <span>
+              <Coffee size={15} />
+              YOUR NEXT CAFÉ MOMENT
+            </span>
+
+            <h2>Make time for something good.</h2>
+
+            <p>
+              Bring your favorite people, enjoy a little break, and make
+              yourself at home at Doc's Coffee.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onNavigate("booking")}
+          >
+            <CalendarDays size={17} />
+            Reserve a Table
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      </section>
+
+      {/* FOOTER COLOR STRIP */}
+      <div className="products-bottom-strip">
+        <span />
+        <span />
+        <span />
+        <span />
+      </div>
+    </main>
   );
 }

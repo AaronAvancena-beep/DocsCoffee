@@ -9,14 +9,14 @@ try {
     const parsed = new URL(rawUrl);
     if (parsed.hostname === "supabase.com") {
       console.error(
-        "[Doc’s Coffee] You pasted the Supabase Dashboard URL. Use your Project URL (https://<project-ref>.supabase.co) from Project Settings -> API."
+        "[Doc's Coffee] You pasted the Supabase Dashboard URL. Use your Project URL (https://<project-ref>.supabase.co) from Project Settings -> API."
       );
     } else {
       normalizedUrl = parsed.origin; // Strips any accidental /rest/v1 or /auth/v1 suffix
     }
   }
 } catch {
-  console.error("[Doc’s Coffee] Invalid VITE_SUPABASE_URL format in .env");
+  console.error("[Docs Coffee] Invalid VITE_SUPABASE_URL format in .env");
 }
 
 export const isSupabaseConfigured = Boolean(

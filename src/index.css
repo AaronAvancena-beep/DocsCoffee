@@ -1,4 +1,6 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
 @import "tailwindcss";
+
 
 :root {
   /* Canvas & Elevated Surfaces */
@@ -97,4 +99,7 @@
 
 .animate-drawer-left {
   animation: drawerSlideLeft 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+body {
+  font-family: "DM Sans", sans-serif;
 }
