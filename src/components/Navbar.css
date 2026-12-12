@@ -1,4 +1,3 @@
-
 /* =========================================
    NAVBAR BACKGROUND
 ========================================= */
@@ -6,7 +5,7 @@
 .navbar-shell {
   position: sticky;
   top: 0;
-  z-index: 40;
+  z-index: 50;
   isolation: isolate;
 
   background-image:
@@ -115,10 +114,13 @@
 
 .navbar-mobile-drawer {
   position: relative;
-  z-index: 2;
-  background: rgba(243, 241, 236, 0.97);
+  z-index: 10;
+  display: block;
+  max-height: none;
+  opacity: 1;
+  background: rgba(243, 241, 236, 0.98);
   border-top: 1px solid rgba(74, 36, 19, 0.20);
-  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 24px rgba(44, 19, 11, 0.14);
 }
 
 .navbar-mobile-link {
@@ -142,9 +144,5 @@
 @media (max-width: 767px) {
   .navbar-shell {
     background-position: center;
-  }
-
-  .navbar-mobile-drawer {
-    max-height: 0;
   }
 }
