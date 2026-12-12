@@ -204,9 +204,9 @@ export default function CartDrawer({ onNavigateToMenu }) {
       `Doc’s Coffee — Order #${receipt.orderNumber} (${receipt.orderType})`,
       `Guest: ${receipt.customerName} · ${receipt.placedAt}`,
       ...receipt.items.map(
-        (i) => `• ${i.quantity}x ${i.name} — $${(i.price * i.quantity).toFixed(2)}`
+        (i) => `• ${i.quantity}x ${i.name} — ₱${(i.price * i.quantity).toFixed(2)}`
       ),
-      `Total: $${receipt.totalAmount.toFixed(2)}`,
+      `Total: ₱${receipt.totalAmount.toFixed(2)}`,
     ];
     if (navigator?.clipboard) {
       navigator.clipboard.writeText(lines.join("\n"));
@@ -311,11 +311,11 @@ export default function CartDrawer({ onNavigateToMenu }) {
                           {item.name}
                         </p>
                         <p className="tabular-prices text-xs text-[#7A5036]">
-                          ${item.price.toFixed(2)} each
+                          ₱{item.price.toFixed(2)} each
                         </p>
                       </div>
                       <span className="tabular-prices font-bold text-[#2B1608]">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        ₱{(item.price * item.quantity).toFixed(2)}
                       </span>
                     </li>
                   ))}
@@ -335,7 +335,7 @@ export default function CartDrawer({ onNavigateToMenu }) {
                     Total Amount
                   </span>
                   <span className="font-editorial tabular-prices text-2xl font-bold text-[#0F5278]">
-                    ${receipt.totalAmount.toFixed(2)}
+                    ₱{receipt.totalAmount.toFixed(2)}
                   </span>
                 </div>
               </div>
@@ -407,12 +407,12 @@ export default function CartDrawer({ onNavigateToMenu }) {
                           {item.name}
                         </h3>
                         <p className="tabular-prices text-xs text-[#7A5036]">
-                          ${item.price.toFixed(2)} each
+                          ₱{item.price.toFixed(2)} each
                         </p>
                       </div>
 
                       <span className="tabular-prices text-sm font-bold text-[#2B1608]">
-                        ${(item.price * item.quantity).toFixed(2)}
+                        ₱{(item.price * item.quantity).toFixed(2)}
                       </span>
                     </div>
 
@@ -569,7 +569,7 @@ export default function CartDrawer({ onNavigateToMenu }) {
                 Order Subtotal
               </span>
               <span className="font-editorial tabular-prices text-2xl font-bold text-[#2B1608]">
-                ${subtotal.toFixed(2)}
+                ₱{subtotal.toFixed(2)}
               </span>
             </div>
 
@@ -592,7 +592,7 @@ export default function CartDrawer({ onNavigateToMenu }) {
               ) : (
                 <>
                   <ShoppingBag className="h-4 w-4" />
-                  Place Order · ${subtotal.toFixed(2)}
+                  Place Order · ₱{subtotal.toFixed(2)}
                 </>
               )}
             </button>

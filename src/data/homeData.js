@@ -4,12 +4,12 @@ export const CAFE_INFO = {
   address: "M. Ponce St., Baliuag",
   cityStateZip: "Bulacan, Philippines 3006",
   phone: "+63 969 074 4874",
-  email: "hello@docscoffee.com",
+  email: "docscoffee75@gmail.com",
   hours: [
     { days: "Monday – Friday", time: "8:00 AM – 9:00 PM" },
     { days: "Saturday – Sunday", time: "8:00 AM – 9:00 PM" },
   ],
-  nfcSlug: "docscoffee.com/table-menu",
+  nfcSlug: "docs-coffee-five.vercel.app",
 };
 
 export const PHILOSOPHY_PILLARS = [

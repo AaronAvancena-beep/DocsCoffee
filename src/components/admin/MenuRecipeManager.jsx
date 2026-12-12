@@ -1,5 +1,5 @@
-
 import React, { useState, useMemo } from "react";
+import { createPortal } from "react-dom";
 import {
   Plus,
   Search,
@@ -128,7 +128,6 @@ export default function MenuRecipeManager({
     return counts;
   }, [menuItems]);
 
-  // FIX: These values were used in the JSX but were never declared.
   const availableCount = useMemo(
     () => menuItems.filter((item) => item.is_available).length,
     [menuItems]
@@ -1026,492 +1025,505 @@ export default function MenuRecipeManager({
         </section>
       )}
 
-      {modalOpen && (
-        <div
-          className="menu-modal-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="menu-modal-title"
-          onMouseDown={(e) => {
-            if (e.target === e.currentTarget && !saving) {
-              setModalOpen(false);
-            }
-          }}
-        >
-          <div className="menu-modal">
-            <div className="menu-modal-header">
-              <div>
-                <span className="menu-modal-eyebrow">
-                  <Coffee size={13} /> DOC'S MENU STUDIO
-                </span>
-                <h2 id="menu-modal-title">
-                  {editingItem
-                    ? "Edit Menu Item"
-                    : "Create Something Delicious"}
-                </h2>
-                <p>
-                  Add the details and connect ingredients to your recipe.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                disabled={saving}
-                className="menu-modal-close"
-                aria-label="Close modal"
-              >
-                <X size={19} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveMenuItem} className="menu-modal-form">
-              <div className="menu-form-grid">
-                <div className="menu-field menu-field-name">
-                  <label>Item Name *</label>
-                  <input
-                    type="text"
-                    maxLength={80}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g., Vanilla Bean Oat Latte"
-                    required
-                  />
-                </div>
-
-                <div className="menu-field menu-field-category">
-                  <div className="menu-field-label-row">
-                    <label>Category *</label>
-                    <button
-                      type="button"
-                      onClick={() => setCategoryModalOpen(true)}
-                    >
-                      + Manage
-                    </button>
-                  </div>
-
-                  <select
-                    value={category}
-                    onChange={(e) => setCategory(e.target.value)}
-                  >
-                    {categoryList.map((cat) => (
-                      <option key={cat.name} value={cat.name}>
-                        {cat.name}
-                      </option>
-                    ))}
-                    <option value="Uncategorized">Uncategorized</option>
-                  </select>
-                </div>
-
-                <div className="menu-field menu-field-price">
-                  <label>Price (PHP ₱) *</label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={price}
-                    onChange={(e) => setPrice(e.target.value)}
-                    placeholder="150.00"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="menu-field">
-                <label>Tasting Notes &amp; Description</label>
-                <textarea
-                  rows={2}
-                  maxLength={300}
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Describe origin notes, milk texture, or preparation method..."
-                />
-              </div>
-
-              <div className="menu-allergen-editor">
-                <label className="menu-allergen-editor-title">
-                  <ShieldAlert size={16} />
-                  Allergens (Displayed as Customer Safety Warnings)
-                </label>
-
-                <div className="menu-chip-options">
-                  {PRESET_ALLERGENS.map((allergenLabel) => {
-                    const active = allergens.includes(allergenLabel);
-
-                    return (
-                      <button
-                        key={allergenLabel}
-                        type="button"
-                        onClick={() => toggleAllergen(allergenLabel)}
-                        className={active ? "selected" : ""}
-                      >
-                        {active ? "✓" : "+"} {allergenLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {allergens.filter(
-                  (a) => !PRESET_ALLERGENS.includes(a)
-                ).length > 0 && (
-                  <div className="menu-chip-options custom-allergen-options">
-                    {allergens
-                      .filter((a) => !PRESET_ALLERGENS.includes(a))
-                      .map((custom) => (
-                        <button
-                          key={custom}
-                          type="button"
-                          className="selected"
-                          onClick={() => toggleAllergen(custom)}
-                        >
-                          ✓ {custom} ×
-                        </button>
-                      ))}
-                  </div>
-                )}
-
-                <div className="menu-inline-add">
-                  <input
-                    type="text"
-                    maxLength={30}
-                    value={customAllergen}
-                    onChange={(e) => setCustomAllergen(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddCustomAllergen();
-                      }
-                    }}
-                    placeholder="Add custom allergen (e.g., Sulfites, Crustaceans)..."
-                  />
-                  <button type="button" onClick={handleAddCustomAllergen}>
-                    Add Allergen
-                  </button>
-                </div>
-              </div>
-
-              <section className="menu-form-section">
-                <div className="menu-form-section-heading">
-                  <span className="menu-form-number">02</span>
-                  <div>
-                    <h3>Dietary & Editorial Tags</h3>
-                    <p>Highlight special qualities of this item.</p>
-                  </div>
-                </div>
-
-                <div className="menu-tag-options">
-                  {PRESET_TAGS.map((tagLabel) => {
-                    const active = tags.includes(tagLabel);
-
-                    return (
-                      <button
-                        key={tagLabel}
-                        type="button"
-                        onClick={() => toggleTag(tagLabel)}
-                        className={`menu-tag-option ${
-                          active ? "tag-selected" : ""
-                        }`}
-                      >
-                        {active ? <Check size={13} /> : <Plus size={13} />}
-                        {tagLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="menu-custom-tag">
-                  <Tag size={16} />
-                  <input
-                    type="text"
-                    maxLength={30}
-                    value={customTag}
-                    onChange={(e) => setCustomTag(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddCustomTag();
-                      }
-                    }}
-                    placeholder="Create a custom tag..."
-                  />
-                  <button type="button" onClick={handleAddCustomTag}>
-                    Add Tag
-                  </button>
-                </div>
-
-                {tags.length > 0 && (
-                  <div className="menu-selected-tags">
-                    <span>Selected:</span>
-                    {tags.map((tag) => (
-                      <button
-                        type="button"
-                        key={tag}
-                        onClick={() => toggleTag(tag)}
-                        title={`Remove ${tag}`}
-                      >
-                        {tag} <X size={11} />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              <section className="menu-form-section">
-                <div className="menu-form-section-heading">
-                  <span className="menu-form-number">03</span>
-                  <div>
-                    <h3>Menu Visibility</h3>
-                    <p>Choose how this item appears to customers.</p>
-                  </div>
-                </div>
-
-                <div className="menu-visibility-options">
-                  <label className="menu-toggle-option">
-                    <input
-                      type="checkbox"
-                      checked={isAvailable}
-                      onChange={(e) => setIsAvailable(e.target.checked)}
-                    />
-                    <span className="menu-custom-checkbox">
-                      <Check size={12} />
-                    </span>
-                    <span>
-                      <strong>Available for Ordering</strong>
-                      <small>Customers can order this item.</small>
-                    </span>
-                  </label>
-                </div>
-
-                <label className="menu-featured-toggle">
-                  <input
-                    type="checkbox"
-                    checked={isFeatured}
-                    onChange={(e) => setIsFeatured(e.target.checked)}
-                  />
-                  <span>Highlight as Featured Selection</span>
-                </label>
-              </section>
-
-              <section className="menu-recipe-builder">
-                <div className="menu-recipe-builder-heading">
-                  <div>
-                    <h3>Recipe Builder</h3>
-                    <p>Set the ingredient quantities used per serving sold.</p>
-                  </div>
-                  <span className="menu-recipe-builder-icon">
-                    <FlaskConical size={23} />
+      {modalOpen &&
+        createPortal(
+          <div
+            className="menu-modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="menu-modal-title"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget && !saving) {
+                setModalOpen(false);
+              }
+            }}
+          >
+            <div className="menu-modal">
+              <div className="menu-modal-header">
+                <div>
+                  <span className="menu-modal-eyebrow">
+                    <Coffee size={13} /> DOC'S MENU STUDIO
                   </span>
-                </div>
-
-                <div className="menu-recipe-builder-note">
-                  <FlaskConical size={19} />
+                  <h2 id="menu-modal-title">
+                    {editingItem
+                      ? "Edit Menu Item"
+                      : "Create Something Delicious"}
+                  </h2>
                   <p>
-                    Linked ingredients can be used by your order workflow for
-                    inventory deduction.
+                    Add the details and connect ingredients to your recipe.
                   </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={handleAddRecipeRow}
-                  className="menu-add-ingredient"
-                >
-                  <Plus size={15} />
-                  Add Ingredient
-                </button>
-
-                {recipeRows.length === 0 ? (
-                  <p className="menu-recipe-empty">
-                    No recipe ingredients attached yet. Click{" "}
-                    <strong>+ Add Ingredient</strong> to link raw inventory
-                    stock.
-                  </p>
-                ) : (
-                  <div className="menu-recipe-editor-list">
-                    {recipeRows.map((row, idx) => {
-                      const selectedInv = inventoryItems.find(
-                        (inv) => inv.id === row.inventory_item_id
-                      );
-
-                      return (
-                        <div className="menu-recipe-editor-row" key={idx}>
-                          <span className="menu-recipe-row-number">
-                            {String(idx + 1).padStart(2, "0")}
-                          </span>
-
-                          <select
-                            value={row.inventory_item_id}
-                            onChange={(e) =>
-                              handleRecipeRowChange(
-                                idx,
-                                "inventory_item_id",
-                                e.target.value
-                              )
-                            }
-                            aria-label="Select ingredient"
-                          >
-                            {inventoryItems.map((inv) => (
-                              <option key={inv.id} value={inv.id}>
-                                {inv.name} ({Number(inv.current_stock)}{" "}
-                                {inv.unit} in stock)
-                              </option>
-                            ))}
-                          </select>
-
-                          <div className="menu-recipe-quantity">
-                            <input
-                              type="number"
-                              min="0.01"
-                              step="any"
-                              value={row.quantity_required}
-                              onChange={(e) =>
-                                handleRecipeRowChange(
-                                  idx,
-                                  "quantity_required",
-                                  e.target.value
-                                )
-                              }
-                              placeholder="Qty"
-                              aria-label="Quantity required"
-                            />
-                            <span>{selectedInv?.unit || "unit"}</span>
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveRecipeRow(idx)}
-                            aria-label="Remove recipe ingredient"
-                            className="menu-remove-ingredient"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-
-              <div className="menu-modal-footer">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
                   disabled={saving}
-                  className="menu-cancel-button"
+                  className="menu-modal-close"
+                  aria-label="Close modal"
                 >
-                  Cancel
-                </button>
-
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="menu-save-button"
-                >
-                  {saving ? (
-                    <>
-                      <Loader2 size={16} className="spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <Check size={16} />
-                      {editingItem ? "Save Changes" : "Create Menu Item"}
-                    </>
-                  )}
+                  <X size={19} />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
 
-      {categoryModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="manage-categories-title"
-          className="menu-category-overlay"
-        >
-          <div className="menu-category-modal">
-            <div className="menu-category-modal-header">
-              <div>
-                <FolderPlus size={21} />
-                <h3 id="manage-categories-title">Menu Categories</h3>
-              </div>
+              <form onSubmit={handleSaveMenuItem} className="menu-modal-form">
+                <div className="menu-form-grid">
+                  <div className="menu-field menu-field-name">
+                    <label>Item Name *</label>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g., Vanilla Bean Oat Latte"
+                      required
+                    />
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => setCategoryModalOpen(false)}
-                aria-label="Close categories modal"
-              >
-                <X size={17} />
-              </button>
-            </div>
-
-            <form onSubmit={handleAddCategory} className="menu-category-add">
-              <input
-                type="text"
-                maxLength={50}
-                value={newCategoryName}
-                onChange={(e) => setNewCategoryName(e.target.value)}
-                placeholder="New category (e.g., Matcha & Tea)..."
-              />
-
-              <button type="submit" disabled={savingCategory}>
-                {savingCategory ? (
-                  <Loader2 size={15} className="spin" />
-                ) : (
-                  <Plus size={15} />
-                )}
-                Add
-              </button>
-            </form>
-
-            <div className="menu-category-safety-note">
-              <AlertCircle size={15} />
-              <span>
-                Deleting a category moves any drinks inside it to{" "}
-                <strong>Uncategorized</strong> so no menu items are lost.
-              </span>
-            </div>
-
-            <ul className="menu-category-list">
-              {categoryList.map((cat) => {
-                const count = itemCountByCategory[cat.name] || 0;
-                const isDeleting =
-                  deletingCategoryKey === (cat.id || cat.name);
-
-                return (
-                  <li key={cat.name}>
-                    <div>
-                      <strong>{cat.name}</strong>
-                      <span>
-                        {count} {count === 1 ? "item" : "items"}
-                      </span>
-                    </div>
-
-                    {cat.name !== "Uncategorized" && (
+                  <div className="menu-field menu-field-category">
+                    <div className="menu-field-label-row">
+                      <label>Category *</label>
                       <button
                         type="button"
-                        disabled={isDeleting}
-                        onClick={() => handleDeleteCategory(cat)}
-                        aria-label={`Delete category ${cat.name}`}
+                        onClick={() => setCategoryModalOpen(true)}
                       >
-                        {isDeleting ? (
-                          <Loader2 size={14} className="spin" />
-                        ) : (
-                          <Trash2 size={14} />
-                        )}
-                        Delete
+                        + Manage
                       </button>
+                    </div>
+
+                    <select
+                      value={category}
+                      onChange={(e) => setCategory(e.target.value)}
+                    >
+                      {categoryList.map((cat) => (
+                        <option key={cat.name} value={cat.name}>
+                          {cat.name}
+                        </option>
+                      ))}
+                      <option value="Uncategorized">Uncategorized</option>
+                    </select>
+                  </div>
+
+                  <div className="menu-field menu-field-price">
+                    <label>Price (PHP ₱) *</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={price}
+                      onChange={(e) => setPrice(e.target.value)}
+                      placeholder="150.00"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="menu-field">
+                  <label>Tasting Notes &amp; Description</label>
+                  <textarea
+                    rows={2}
+                    maxLength={300}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe origin notes, milk texture, or preparation method..."
+                  />
+                </div>
+
+                <div className="menu-allergen-editor">
+                  <label className="menu-allergen-editor-title">
+                    <ShieldAlert size={16} />
+                    Allergens (Displayed as Customer Safety Warnings)
+                  </label>
+
+                  <div className="menu-chip-options">
+                    {PRESET_ALLERGENS.map((allergenLabel) => {
+                      const active = allergens.includes(allergenLabel);
+
+                      return (
+                        <button
+                          key={allergenLabel}
+                          type="button"
+                          onClick={() => toggleAllergen(allergenLabel)}
+                          className={active ? "selected" : ""}
+                        >
+                          {active ? "✓" : "+"} {allergenLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {allergens.filter((a) => !PRESET_ALLERGENS.includes(a))
+                    .length > 0 && (
+                    <div className="menu-chip-options custom-allergen-options">
+                      {allergens
+                        .filter((a) => !PRESET_ALLERGENS.includes(a))
+                        .map((custom) => (
+                          <button
+                            key={custom}
+                            type="button"
+                            className="selected"
+                            onClick={() => toggleAllergen(custom)}
+                          >
+                            ✓ {custom} ×
+                          </button>
+                        ))}
+                    </div>
+                  )}
+
+                  <div className="menu-inline-add">
+                    <input
+                      type="text"
+                      maxLength={30}
+                      value={customAllergen}
+                      onChange={(e) => setCustomAllergen(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddCustomAllergen();
+                        }
+                      }}
+                      placeholder="Add custom allergen (e.g., Sulfites, Crustaceans)..."
+                    />
+                    <button type="button" onClick={handleAddCustomAllergen}>
+                      Add Allergen
+                    </button>
+                  </div>
+                </div>
+
+                <section className="menu-form-section">
+                  <div className="menu-form-section-heading">
+                    <span className="menu-form-number">02</span>
+                    <div>
+                      <h3>Dietary & Editorial Tags</h3>
+                      <p>Highlight special qualities of this item.</p>
+                    </div>
+                  </div>
+
+                  <div className="menu-tag-options">
+                    {PRESET_TAGS.map((tagLabel) => {
+                      const active = tags.includes(tagLabel);
+
+                      return (
+                        <button
+                          key={tagLabel}
+                          type="button"
+                          onClick={() => toggleTag(tagLabel)}
+                          className={`menu-tag-option ${
+                            active ? "tag-selected" : ""
+                          }`}
+                        >
+                          {active ? <Check size={13} /> : <Plus size={13} />}
+                          {tagLabel}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="menu-custom-tag">
+                    <Tag size={16} />
+                    <input
+                      type="text"
+                      maxLength={30}
+                      value={customTag}
+                      onChange={(e) => setCustomTag(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          handleAddCustomTag();
+                        }
+                      }}
+                      placeholder="Create a custom tag..."
+                    />
+                    <button type="button" onClick={handleAddCustomTag}>
+                      Add Tag
+                    </button>
+                  </div>
+
+                  {tags.length > 0 && (
+                    <div className="menu-selected-tags">
+                      <span>Selected:</span>
+                      {tags.map((tag) => (
+                        <button
+                          type="button"
+                          key={tag}
+                          onClick={() => toggleTag(tag)}
+                          title={`Remove ${tag}`}
+                        >
+                          {tag} <X size={11} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="menu-form-section">
+                  <div className="menu-form-section-heading">
+                    <span className="menu-form-number">03</span>
+                    <div>
+                      <h3>Menu Visibility</h3>
+                      <p>Choose how this item appears to customers.</p>
+                    </div>
+                  </div>
+
+                  <div className="menu-visibility-options">
+                    <label className="menu-toggle-option">
+                      <input
+                        type="checkbox"
+                        checked={isAvailable}
+                        onChange={(e) => setIsAvailable(e.target.checked)}
+                      />
+                      <span className="menu-custom-checkbox">
+                        <Check size={12} />
+                      </span>
+                      <span>
+                        <strong>Available for Ordering</strong>
+                        <small>Customers can order this item.</small>
+                      </span>
+                    </label>
+                  </div>
+
+                  <label className="menu-featured-toggle">
+                    <input
+                      type="checkbox"
+                      checked={isFeatured}
+                      onChange={(e) => setIsFeatured(e.target.checked)}
+                    />
+                    <span>Highlight as Featured Selection</span>
+                  </label>
+                </section>
+
+                <section className="menu-recipe-builder">
+                  <div className="menu-recipe-builder-heading">
+                    <div>
+                      <h3>Recipe Builder</h3>
+                      <p>Set the ingredient quantities used per serving sold.</p>
+                    </div>
+                    <span className="menu-recipe-builder-icon">
+                      <FlaskConical size={23} />
+                    </span>
+                  </div>
+
+                  <div className="menu-recipe-builder-note">
+                    <FlaskConical size={19} />
+                    <p>
+                      Linked ingredients can be used by your order workflow for
+                      inventory deduction.
+                    </p>
+                  </div>
+
+                  {inventoryItems.length === 0 ? (
+                    <p className="menu-recipe-empty">
+                      No raw ingredients found in your Inventory Manager yet.
+                      Add ingredients in the <strong>Inventory Manager</strong>{" "}
+                      tab first so you can link them here.
+                    </p>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleAddRecipeRow}
+                        className="menu-add-ingredient"
+                      >
+                        <Plus size={15} />
+                        Add Ingredient
+                      </button>
+
+                      {recipeRows.length === 0 ? (
+                        <p className="menu-recipe-empty">
+                          No recipe ingredients attached yet. Click{" "}
+                          <strong>+ Add Ingredient</strong> to link raw
+                          inventory stock.
+                        </p>
+                      ) : (
+                        <div className="menu-recipe-editor-list">
+                          {recipeRows.map((row, idx) => {
+                            const selectedInv = inventoryItems.find(
+                              (inv) => inv.id === row.inventory_item_id
+                            );
+
+                            return (
+                              <div className="menu-recipe-editor-row" key={idx}>
+                                <span className="menu-recipe-row-number">
+                                  {String(idx + 1).padStart(2, "0")}
+                                </span>
+
+                                <select
+                                  value={row.inventory_item_id}
+                                  onChange={(e) =>
+                                    handleRecipeRowChange(
+                                      idx,
+                                      "inventory_item_id",
+                                      e.target.value
+                                    )
+                                  }
+                                  aria-label="Select ingredient"
+                                >
+                                  {inventoryItems.map((inv) => (
+                                    <option key={inv.id} value={inv.id}>
+                                      {inv.name} ({Number(inv.current_stock)}{" "}
+                                      {inv.unit} in stock)
+                                    </option>
+                                  ))}
+                                </select>
+
+                                <div className="menu-recipe-quantity">
+                                  <input
+                                    type="number"
+                                    min="0.01"
+                                    step="any"
+                                    value={row.quantity_required}
+                                    onChange={(e) =>
+                                      handleRecipeRowChange(
+                                        idx,
+                                        "quantity_required",
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder="Qty"
+                                    aria-label="Quantity required"
+                                  />
+                                  <span>{selectedInv?.unit || "unit"}</span>
+                                </div>
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRecipeRow(idx)}
+                                  aria-label="Remove recipe ingredient"
+                                  className="menu-remove-ingredient"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </>
+                  )}
+                </section>
+
+                <div className="menu-modal-footer">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    disabled={saving}
+                    className="menu-cancel-button"
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="menu-save-button"
+                  >
+                    {saving ? (
+                      <>
+                        <Loader2 size={16} className="spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      <>
+                        <Check size={16} />
+                        {editingItem ? "Save Changes" : "Create Menu Item"}
+                      </>
                     )}
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
-      )}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {categoryModalOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="manage-categories-title"
+            className="menu-category-overlay"
+          >
+            <div className="menu-category-modal">
+              <div className="menu-category-modal-header">
+                <div>
+                  <FolderPlus size={21} />
+                  <h3 id="manage-categories-title">Menu Categories</h3>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setCategoryModalOpen(false)}
+                  aria-label="Close categories modal"
+                >
+                  <X size={17} />
+                </button>
+              </div>
+
+              <form onSubmit={handleAddCategory} className="menu-category-add">
+                <input
+                  type="text"
+                  maxLength={50}
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="New category (e.g., Matcha & Tea)..."
+                />
+
+                <button type="submit" disabled={savingCategory}>
+                  {savingCategory ? (
+                    <Loader2 size={15} className="spin" />
+                  ) : (
+                    <Plus size={15} />
+                  )}
+                  Add
+                </button>
+              </form>
+
+              <div className="menu-category-safety-note">
+                <AlertCircle size={15} />
+                <span>
+                  Deleting a category moves any drinks inside it to{" "}
+                  <strong>Uncategorized</strong> so no menu items are lost.
+                </span>
+              </div>
+
+              <ul className="menu-category-list">
+                {categoryList.map((cat) => {
+                  const count = itemCountByCategory[cat.name] || 0;
+                  const isDeleting =
+                    deletingCategoryKey === (cat.id || cat.name);
+
+                  return (
+                    <li key={cat.name}>
+                      <div>
+                        <strong>{cat.name}</strong>
+                        <span>
+                          {count} {count === 1 ? "item" : "items"}
+                        </span>
+                      </div>
+
+                      {cat.name !== "Uncategorized" && (
+                        <button
+                          type="button"
+                          disabled={isDeleting}
+                          onClick={() => handleDeleteCategory(cat)}
+                          aria-label={`Delete category ${cat.name}`}
+                        >
+                          {isDeleting ? (
+                            <Loader2 size={14} className="spin" />
+                          ) : (
+                            <Trash2 size={14} />
+                          )}
+                          Delete
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>,
+          document.body
+        )}
     </main>
   );
 }

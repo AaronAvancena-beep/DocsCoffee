@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import {
   ShoppingBag,
@@ -14,7 +13,6 @@ import {
 } from "lucide-react";
 
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
-import { SAMPLE_PRODUCTS, SAMPLE_SERVICES } from "../data/seedData";
 import { CardGridSkeleton } from "../components/Skeletons";
 import { useToast } from "../context/ToastContext";
 import "./ProductsPage.css";
@@ -29,12 +27,8 @@ export default function ProductsPage({ onNavigate }) {
 
   const fetchProductsAndServices = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
-      setProducts(
-        SAMPLE_PRODUCTS.map((p, idx) => ({ ...p, id: `sample-prod-${idx}` }))
-      );
-      setServices(
-        SAMPLE_SERVICES.map((s, idx) => ({ ...s, id: `sample-srv-${idx}` }))
-      );
+      setProducts([]);
+      setServices([]);
       setLoading(false);
       return;
     }
@@ -58,33 +52,12 @@ export default function ProductsPage({ onNavigate }) {
       if (prodRes.error) throw prodRes.error;
       if (servRes.error) throw servRes.error;
 
-      setProducts(
-        prodRes.data && prodRes.data.length > 0
-          ? prodRes.data
-          : SAMPLE_PRODUCTS.map((p, idx) => ({
-              ...p,
-              id: `sample-prod-${idx}`,
-            }))
-      );
-
-      setServices(
-        servRes.data && servRes.data.length > 0
-          ? servRes.data
-          : SAMPLE_SERVICES.map((s, idx) => ({
-              ...s,
-              id: `sample-srv-${idx}`,
-            }))
-      );
+      setProducts(prodRes.data || []);
+      setServices(servRes.data || []);
     } catch (err) {
       console.error("[Doc’s Coffee] Products/Services fetch error:", err);
-
-      setProducts(
-        SAMPLE_PRODUCTS.map((p, idx) => ({ ...p, id: `sample-prod-${idx}` }))
-      );
-
-      setServices(
-        SAMPLE_SERVICES.map((s, idx) => ({ ...s, id: `sample-srv-${idx}` }))
-      );
+      setProducts([]);
+      setServices([]);
     } finally {
       setLoading(false);
     }
@@ -215,48 +188,72 @@ export default function ProductsPage({ onNavigate }) {
 
             <div className="products-section-stamp">
               <ShoppingBag size={23} />
-              <span>SHOP THE<br />COLLECTION</span>
+              <span>
+                SHOP THE
+                <br />
+                COLLECTION
+              </span>
             </div>
           </div>
 
           {/* CATEGORY FILTERS */}
-          <div className="products-filter-panel">
-            <div className="products-filter-heading">
-              <div>
-                <span>Find what you're looking for</span>
-                <h3>Browse by category</h3>
+          {products.length > 0 && (
+            <div className="products-filter-panel">
+              <div className="products-filter-heading">
+                <div>
+                  <span>Find what you're looking for</span>
+                  <h3>Browse by category</h3>
+                </div>
+
+                <span className="products-filter-count">
+                  {visibleProducts.length}{" "}
+                  {visibleProducts.length === 1 ? "item" : "items"}
+                </span>
               </div>
 
-              <span className="products-filter-count">
-                {visibleProducts.length}{" "}
-                {visibleProducts.length === 1 ? "item" : "items"}
-              </span>
-            </div>
+              <div className="products-category-list">
+                {categories.map((cat) => {
+                  const active = selectedCategory === cat;
 
-            <div className="products-category-list">
-              {categories.map((cat) => {
-                const active = selectedCategory === cat;
-
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`products-category-pill ${
-                      active ? "active" : ""
-                    }`}
-                  >
-                    {cat === "all" ? "Everything" : cat}
-                  </button>
-                );
-              })}
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat)}
+                      className={`products-category-pill ${
+                        active ? "active" : ""
+                      }`}
+                    >
+                      {cat === "all" ? "Everything" : cat}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* PRODUCT GRID */}
           <div className="products-grid-wrapper">
             {loading ? (
               <CardGridSkeleton count={4} columns="md:grid-cols-2" />
+            ) : products.length === 0 ? (
+              <div className="products-empty-state">
+                <div className="products-empty-icon">
+                  <ShoppingBag size={34} />
+                </div>
+
+                <h3>Coming Soon</h3>
+                <p>
+                  Our retail beans, brewing gear, and take-home selections are
+                  currently being prepared. Check back soon or visit us in-café
+                  for daily pours!
+                </p>
+
+                <button type="button" onClick={() => onNavigate("menu")}>
+                  Explore Café Menu
+                  <ArrowRight size={16} />
+                </button>
+              </div>
             ) : visibleProducts.length === 0 ? (
               <div className="products-empty-state">
                 <div className="products-empty-icon">
@@ -265,8 +262,8 @@ export default function ProductsPage({ onNavigate }) {
 
                 <h3>Nothing here just yet!</h3>
                 <p>
-                  There are no products under this category right now.
-                  Try browsing everything instead.
+                  There are no products under this category right now. Try
+                  browsing everything instead.
                 </p>
 
                 <button
@@ -320,9 +317,7 @@ export default function ProductsPage({ onNavigate }) {
                     <div className="product-card-bottom">
                       <div className="product-price">
                         <span>PRICE</span>
-                        <strong>
-                          ${Number(product.price).toFixed(2)}
-                        </strong>
+                        <strong>₱{Number(product.price).toFixed(2)}</strong>
                       </div>
 
                       <div className="product-stock-status">
@@ -377,8 +372,22 @@ export default function ProductsPage({ onNavigate }) {
           {loading ? (
             <CardGridSkeleton count={3} columns="lg:grid-cols-3" />
           ) : services.length === 0 ? (
-            <div className="products-empty-services">
-              No services are currently listed.
+            <div className="products-empty-state">
+              <div className="products-empty-icon">
+                <Sparkles size={34} />
+              </div>
+
+              <h3>Coming Soon</h3>
+              <p>
+                Our coffee cart catering packages, workshops, and café
+                experiences are launching soon. Reserve a table or reach out to
+                our team for inquiries.
+              </p>
+
+              <button type="button" onClick={() => onNavigate("booking")}>
+                Reserve a Table
+                <ArrowRight size={16} />
+              </button>
             </div>
           ) : (
             <div className="products-services-grid">
@@ -388,15 +397,11 @@ export default function ProductsPage({ onNavigate }) {
                   className={`service-card service-card-${index % 3}`}
                 >
                   <div className="service-card-top">
-                    <span className="service-card-number">
-                      0{index + 1}
-                    </span>
+                    <span className="service-card-number">0{index + 1}</span>
                     <Sparkles size={19} />
                   </div>
 
-                  <span className="service-subtitle">
-                    {service.subtitle}
-                  </span>
+                  <span className="service-subtitle">{service.subtitle}</span>
 
                   <h3>{service.title}</h3>
 
@@ -406,9 +411,7 @@ export default function ProductsPage({ onNavigate }) {
                     </span>
                   )}
 
-                  <p className="service-description">
-                    {service.description}
-                  </p>
+                  <p className="service-description">{service.description}</p>
 
                   {Array.isArray(service.highlights) &&
                     service.highlights.length > 0 && (
@@ -455,10 +458,7 @@ export default function ProductsPage({ onNavigate }) {
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate("booking")}
-          >
+          <button type="button" onClick={() => onNavigate("booking")}>
             <CalendarDays size={17} />
             Reserve a Table
             <ArrowRight size={16} />
