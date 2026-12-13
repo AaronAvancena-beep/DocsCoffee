@@ -1,5 +1,5 @@
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import {
   Lock,
   Mail,
@@ -21,6 +21,7 @@ import {
   getSafeErrorMessage,
 } from "../../utils/security";
 
+import OpeningAnimation from "../OpeningAnimation";
 import "./AdminLogin.css";
 
 export default function AdminLogin({ onBackToPublic }) {
@@ -32,23 +33,8 @@ export default function AdminLogin({ onBackToPublic }) {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  // Opening animation
+  // Shared opening animation
   const [showIntro, setShowIntro] = useState(true);
-  const [introFinished, setIntroFinished] = useState(false);
-
-  useEffect(() => {
-    const introTimer = setTimeout(() => {
-      setShowIntro(false);
-
-      const revealTimer = setTimeout(() => {
-        setIntroFinished(true);
-      }, 450);
-
-      return () => clearTimeout(revealTimer);
-    }, 2500);
-
-    return () => clearTimeout(introTimer);
-  }, []);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -117,38 +103,17 @@ export default function AdminLogin({ onBackToPublic }) {
   return (
     <div className="admin-login-page">
 
-      {/* OPENING ANIMATION */}
+      {/* SHARED OPENING ANIMATION */}
       {showIntro && (
-        <div className="admin-splash">
-          <div className="admin-splash-content">
-            <img
-              src="/newlogo_nobg.png"
-              alt="Doc's Coffee"
-              className="admin-splash-logo-image"
-            />
-
-            <div className="admin-splash-title">
-             
-              <p>Good coffee. Good moments.</p>
-            </div>
-
-            <div className="admin-splash-loader">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-
-          <div className="admin-splash-footer">
-            DISPENSARY CONSOLE
-          </div>
-        </div>
+        <OpeningAnimation
+          onComplete={() => setShowIntro(false)}
+        />
       )}
 
       {/* LOGIN SCREEN */}
       <div
         className={`admin-login-content ${
-          introFinished ? "admin-login-content-visible" : ""
+          !showIntro ? "admin-login-content-visible" : ""
         }`}
       >
         <div className="admin-login-layout">
